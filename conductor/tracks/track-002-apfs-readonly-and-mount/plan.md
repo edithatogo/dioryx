@@ -31,7 +31,7 @@ Files: functional `crates/backend-apfs` with `tests/native_reader.rs`, fixture
 manifests under `tests/fixtures/`. New package only alongside real reader behavior.
 Consumes a native raw image and oracle, not an already-complete universal VFS.
 
-- [ ] Create a genuine macOS raw APFS/GPT fixture and oracle through 006/p1. Add a failing known-file hash/tree comparison, then call the pinned upstream reader directly. No new APFS binary parser and no mock success facade.
+- [~] Create a genuine macOS raw APFS/GPT fixture and oracle through 006/p1. Candidate acquired in #15; isolated controlled experiment begins before admission, with no production backend or qualification claim. Add a failing known-file hash/tree comparison, then call the pinned upstream reader directly. No new APFS binary parser and no mock success facade.
 - [ ] Test `compressed_file_never_becomes_empty_success`, `snapshot_request_never_opens_live_tree`, required-feature denial and before/after source hashes for success/failure. Keep live, compressed and historical-snapshot support as different claims.
 - [ ] Add bounded malformed-image regression/fuzz entry with native seeds. Record exact admitted subset and stop/revise the engine choice if essential bytes cannot be read. This phase does not wait for UDIF, mount handles, caching or overlays.
 
