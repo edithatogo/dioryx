@@ -63,3 +63,47 @@ fn byte_and_operation_limits_do_not_reset_on_seek() -> Result<(), Box<dyn std::e
     assert!(reader.read(&mut bytes[..1]).is_err());
     Ok(())
 }
+
+
+struct Changing {
+    geometry: Geometry,
+    generation: std::sync::atomic::AtomicU64,
+}
+
+impl BlockDevice for Changing {
+    fn geometry(&self) -> Geometry {
+        self.geometry
+    }
+
+    fn capabilities(&self) -> StorageCapabilities {
+        StorageCapabilities::READ_ONLY
+    }
+
+    fn generation(&self) -> u64 {
+        self.generation.load(std::sync::atomic::Ordering::SeqCst)
+    }
+
+    fn read_exact_at(&self, offset: u64, out: &mut [u8]) -> Result<(), StorageError> {
+        self.geometry.check_range(offset, out.len())?;
+        out.fill(0x42);
+        self.generation.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        Ok(())
+    }
+
+    fn writable(&self) -> Option<&dyn WritableBlockDevice> {
+        None
+    }
+}
+
+#[test]
+fn change_during_read_never_reports_success() -> Result<(), Box<dyn std::error::Error>> {
+    let source = Arc::new(Changing {
+        geometry: Geometry::new(16, 1, 1)?,
+        generation: std::sync::atomic::AtomicU64::new(0),
+    });
+    let mut reader = BoundedReader::new(source, 16, 8)?;
+    let mut bytes = [0; 4];
+    assert!(reader.read(&mut bytes).is_err());
+    assert!(reader.seek(SeekFrom::Start(0)).is_err());
+    Ok(())
+}
