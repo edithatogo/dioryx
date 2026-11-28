@@ -3,7 +3,9 @@
 set -euo pipefail
 kind=$1
 profile=${2:-baseline}
-case "$profile" in baseline|expanded) ;; *) exit 2 ;; esac
+case "$kind:$profile" in apfs:baseline|apfs:expanded|apfs:compressed|apfs:snapshot|exfat:baseline|exfat:expanded|exfat:fragmented) ;; *) exit 2 ;; esac
+payload_profile="$profile"
+case "$profile" in compressed|snapshot|fragmented) payload_profile=expanded ;; esac
 test "${GITHUB_ACTIONS:-}" = true
 test "${RUNNER_ENVIRONMENT:-}" = github-hosted
 case "$kind:$(uname -s)" in apfs:Darwin|exfat:Linux) ;; *) exit 2 ;; esac
@@ -13,8 +15,15 @@ work=$(mktemp -d "$RUNNER_TEMP/dioryx-fixture.XXXXXX")
 mp="$work/mount"
 mkdir "$mp"
 attached=0
+snapshot_attached=0
+snapshot_mp="$work/snapshot"
+mkdir "$snapshot_mp"
 run() { printf '%q ' "$@" >> "$out/commands.log"; printf '\n' >> "$out/commands.log"; printf '%q ' "$@" >&2; printf '\n' >&2; "$@"; }
 detach() {
+    if [ "$snapshot_attached" = 1 ]; then
+        run sudo umount "$snapshot_mp"
+        snapshot_attached=0
+    fi
     if [ "$kind" = apfs ]; then run hdiutil detach "$mp"; else run sudo umount "$mp"; fi
     attached=0
 }
@@ -34,8 +43,8 @@ attach_exfat() {
     test "$(findmnt --mountpoint "$mp" -n -o FSTYPE)" = exfat
     run findmnt --mountpoint "$mp" -J > "$out/$label-mount.json"
 }
-observe() { run python3 tests/conformance/native_oracle.py observe "$mp" "$profile" > "$out/$1-oracle.json"; }
-populate() { run python3 tests/conformance/native_oracle.py populate "$mp" "$profile"; }
+observe() { run python3 tests/conformance/native_oracle.py observe "$mp" "$payload_profile" > "$out/$1-oracle.json"; }
+populate() { run python3 tests/conformance/native_oracle.py populate "$mp" "$payload_profile"; }
 assert_unchanged() {
     local image=$1 before=$2 after
     after=$(hashfile "$image")
@@ -52,12 +61,23 @@ if [ "$kind" = apfs ]; then
     run hdiutil create -size 256m -fs APFS -volname DIORYXTEST -type SPARSE -layout GPTSPUD "$master"
     attach_apfs create "$master"
     populate
+    if [ "$profile" = compressed ]; then
+        run mkdir "$mp/features"
+        run python3 tests/conformance/native_features.py compression-input "$work/compress-source"
+        run ditto --hfsCompression "$work/compress-source" "$mp/features/compressed.bin"
+        run python3 tests/conformance/native_features.py compression-observe "$mp" > "$out/create-compression.json"
+    elif [ "$profile" = snapshot ]; then
+        run python3 tests/conformance/native_features.py snapshot-before "$mp"
+        run sudo "$(command -v python3)" tests/conformance/native_features.py snapshot-create "$mp"
+        run diskutil apfs listSnapshots -plist "$mp" > "$out/create-snapshots.plist"
+        run python3 tests/conformance/native_features.py snapshot-after "$mp"
+    fi
     detach
     before=$(hashfile "$master")
     run hdiutil convert "$master" -format UDZO -o "$out/apfs.dmg"
     assert_unchanged "$master" "$before"
     images=(apfs.sparseimage apfs.dmg)
-    if [ "$profile" = expanded ]; then
+    if [ "$payload_profile" = expanded ]; then
         run hdiutil convert "$master" -format UDTO -o "$out/apfs-raw.cdr"
         assert_unchanged "$master" "$before"
         images+=(apfs-raw.cdr)
@@ -74,6 +94,15 @@ if [ "$kind" = apfs ]; then
         attach_apfs "$name" "$copy" -readonly
         run diskutil verifyVolume "$mp" > "$out/$name-checker.txt" 2>&1
         observe "$name"
+        if [ "$profile" = compressed ]; then
+            run python3 tests/conformance/native_features.py compression-observe "$mp" > "$out/$name-compression.json"
+        elif [ "$profile" = snapshot ]; then
+            run diskutil apfs listSnapshots -plist "$mp" > "$out/$name-snapshots.plist"
+            run python3 tests/conformance/native_features.py snapshot-observe-after "$mp" > "$out/$name-live.json"
+            run sudo mount_apfs -o rdonly -s dioryx-before "$mp" "$snapshot_mp"
+            snapshot_attached=1
+            run python3 tests/conformance/native_features.py snapshot-observe-before "$snapshot_mp" > "$out/$name-snapshot.json"
+        fi
         detach
         assert_unchanged "$copy" "$original"
         assert_unchanged "$out/$name" "$original"
@@ -87,6 +116,9 @@ else
     run mkfs.exfat -L DIORYXTEST "$master"
     attach_exfat create "$master" rw
     populate
+    if [ "$profile" = fragmented ]; then
+        run python3 tests/conformance/native_features.py fragment-populate "$mp"
+    fi
     detach
     before=$(hashfile "$master")
     copy="$work/check-exfat.img"
@@ -95,7 +127,13 @@ else
     run dump.exfat "$copy" > "$out/geometry.txt"
     attach_exfat readback "$copy" ro
     observe exfat
+    if [ "$profile" = fragmented ]; then
+        run python3 tests/conformance/native_features.py fragment-observe "$mp" > "$out/fragmented-oracle.json"
+    fi
     detach
+    if [ "$profile" = fragmented ]; then
+        run python3 tests/conformance/native_features.py fragment-layout "$copy" > "$out/fragmented-layout.json"
+    fi
     assert_unchanged "$copy" "$before"
     assert_unchanged "$master" "$before"
 fi
