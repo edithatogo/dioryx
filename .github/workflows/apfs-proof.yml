@@ -1,7 +1,7 @@
-name: Controlled APFS reader experiment
+name: Controlled filesystem reader experiments
 on:
   push:
-    branches: [experiment/track002-apfs-proof-20261129]
+    branches: [experiment/track002-apfs-proof-20261129, experiment/track003-exfat-proof-20261129]
     paths:
       - 'tests/native/apfs-proof/**'
       - '.github/workflows/apfs-proof.yml'
@@ -11,7 +11,7 @@ permissions:
   actions: read
 jobs:
   proof:
-    if: github.repository == 'edithatogo/dioryx' && github.ref == 'refs/heads/experiment/track002-apfs-proof-20261129'
+    if: github.repository == 'edithatogo/dioryx' && (github.ref == 'refs/heads/experiment/track002-apfs-proof-20261129' || github.ref == 'refs/heads/experiment/track003-exfat-proof-20261129' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'))
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
@@ -26,6 +26,15 @@ jobs:
           python-version: '3.12'
       - name: Install pinned toolchain
         run: rustup toolchain install 1.100.0 --profile minimal --component rustfmt,clippy
+      - name: Resolve isolated candidate lock for RED
+        working-directory: tests/native/apfs-proof
+        run: |
+          cargo generate-lockfile
+          echo 'BEGIN EXPERIMENT LOCK'
+          cat Cargo.lock
+          echo 'END EXPERIMENT LOCK'
+      - name: RED write-denial adapter contract
+        run: cargo test --manifest-path tests/native/apfs-proof/Cargo.toml --locked --no-default-features --features exfat-reader --test bounded
       - name: Check and build isolated experiment
         run: |
           cargo test --manifest-path tests/native/apfs-proof/Cargo.toml --locked

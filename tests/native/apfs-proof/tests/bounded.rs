@@ -107,3 +107,24 @@ fn change_during_read_never_reports_success() -> Result<(), Box<dyn std::error::
     assert!(reader.seek(SeekFrom::Start(0)).is_err());
     Ok(())
 }
+
+
+#[cfg(feature = "exfat-reader")]
+#[test]
+fn writer_enabled_engine_cannot_mutate_read_session() -> Result<(), Box<dyn std::error::Error>> {
+    use dioryx_apfs_proof::ReadOnlyFstoolDevice;
+    use fstool::block::BlockDevice as UpstreamDevice;
+    use std::io::Write;
+    let source = Arc::new(Memory(Geometry::new(16, 1, 1)?));
+    let mut device = ReadOnlyFstoolDevice::new(source, 32, 32)?;
+    let mut bytes = [0; 4];
+    assert!(device.write(&[9]).is_err());
+    assert!(device.flush().is_err());
+    assert!(device.write_at(0, &[9]).is_err());
+    assert!(device.zero_range(0, 4).is_err());
+    assert!(device.sync().is_err());
+    device.seek(SeekFrom::Start(0))?;
+    device.read_exact(&mut bytes)?;
+    assert_eq!(bytes, [0, 1, 2, 3]);
+    Ok(())
+}

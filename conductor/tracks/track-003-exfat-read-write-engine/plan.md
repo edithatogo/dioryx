@@ -30,7 +30,7 @@ Prerequisites: `track-001-workspace-and-core-traits#p2`, `track-001-workspace-an
 Files: functional `crates/backend-exfat`, `tests/native_candidates.rs`, native
 fixture manifests and one candidate decision section in this plan.
 
-- [ ] Source-screen the existing shortlist, including exact package names, ancestry, licenses and unsafe paths. Advance at most two viable candidates to the same genuine-image corpus; unresolved safety conflicts block admission.
+- [~] Source-screen the existing shortlist, including exact package names, ancestry, licenses and unsafe paths. Advance at most two viable candidates to the same genuine-image corpus; unresolved safety conflicts block admission. Isolated candidate experiment: fstool 0.5.4 exact upstream v0.5.4 source 1a1bd0272e7e76997f8023a5414f590242683e60; fs-pc exact source review unresolved. No production dependency admission.
 - [ ] Implement read/list/stat through the same contract as APFS, with contiguous/fragmented data, upcase/names, metadata precision, malformed checksum and source-preservation tests. Add parser fuzzing; a reader can qualify while writer selection remains blocked.
 - [ ] Evaluate write APIs, private buffering, barriers and transaction ownership independently of read scores. Choose a reusable writer or one bounded upstream fix; custom mutation requires a named failed requirement and fresh review. Record no winner when evidence is insufficient.
 
