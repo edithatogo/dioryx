@@ -4,11 +4,11 @@ use dioryx_volumes::SliceDevice;
 use std::io::{Read, Seek, SeekFrom};
 use std::sync::Arc;
 
-struct Memory;
+struct Memory(Geometry);
 
 impl BlockDevice for Memory {
     fn geometry(&self) -> Geometry {
-        Geometry::new(16, 1, 1).expect("known test geometry")
+        self.0
     }
 
     fn capabilities(&self) -> StorageCapabilities {
@@ -34,7 +34,8 @@ impl BlockDevice for Memory {
 
 #[test]
 fn partition_boundaries_and_checked_seeks() -> Result<(), Box<dyn std::error::Error>> {
-    let slice = Arc::new(SliceDevice::new(Arc::new(Memory), 4, 8)?);
+    let source = Arc::new(Memory(Geometry::new(16, 1, 1)?));
+    let slice = Arc::new(SliceDevice::new(source, 4, 8)?);
     let mut reader = BoundedReader::new(slice, 32, 16)?;
     let mut bytes = [0; 16];
     assert_eq!(reader.read(&mut bytes)?, 8);
@@ -51,12 +52,12 @@ fn partition_boundaries_and_checked_seeks() -> Result<(), Box<dyn std::error::Er
 
 #[test]
 fn byte_and_operation_limits_do_not_reset_on_seek() -> Result<(), Box<dyn std::error::Error>> {
-    let mut reader = BoundedReader::new(Arc::new(Memory), 4, 5)?;
+    let mut reader = BoundedReader::new(Arc::new(Memory(Geometry::new(16, 1, 1)?)), 4, 5)?;
     let mut bytes = [0; 4];
     reader.read_exact(&mut bytes)?;
     reader.seek(SeekFrom::Start(0))?;
     assert!(reader.read(&mut bytes[..1]).is_err());
-    let mut reader = BoundedReader::new(Arc::new(Memory), 16, 2)?;
+    let mut reader = BoundedReader::new(Arc::new(Memory(Geometry::new(16, 1, 1)?)), 16, 2)?;
     reader.seek(SeekFrom::Start(1))?;
     reader.seek(SeekFrom::Start(2))?;
     assert!(reader.read(&mut bytes[..1]).is_err());

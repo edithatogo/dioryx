@@ -1,0 +1,85 @@
+"""Run a pinned, controlled APFS experiment; no native admission or extraction."""
+import argparse
+import hashlib
+import io
+import json
+import shutil
+import subprocess
+import sys
+import tempfile
+import zipfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(ROOT / 'tests' / 'conformance'))
+from candidate_archive import read_archive, verify_candidate
+
+
+def digest(path):
+    with path.open('rb') as stream:
+        return hashlib.file_digest(stream, 'sha256').hexdigest()
+
+
+def compare(stdout, oracle):
+    expected = {item['os_name_hex']: item for item in oracle}
+    actual = {}
+    for line in stdout.splitlines():
+        name, size, mode, mtime, payload = line.split('\t')
+        if name not in expected or name in actual:
+            raise ValueError('Unexpected/duplicate native directory entry')
+        data = bytes.fromhex(payload)
+        ref = expected[name]
+        if (int(size) != len(data) or len(data) != ref['size']
+                or hashlib.sha256(data).hexdigest() != ref['sha256']
+                or int(mode) & 0o7777 != ref['os_mode'] & 0o7777
+                or int(mtime) != ref['os_mtime_ns']):
+            raise ValueError(f'Native content or metadata mismatch: {ref["name"]}')
+        actual[name] = {'name': ref['name'], 'size': len(data),
+                        'sha256': ref['sha256'], 'mtime_ns': int(mtime),
+                        'permissions': int(mode) & 0o7777}
+    if set(actual) != set(expected) or len(actual) != 6:
+        raise ValueError('Native directory inventory mismatch')
+    return list(actual.values())
+
+
+def run(archive_path, binary):
+    pin = json.loads((ROOT / 'tests/fixtures/candidate-pins.json').read_text())['candidates']['apfs-expanded']
+    data = read_archive(archive_path)
+    verify_candidate(data, pin)
+    image_pin = pin['images']['apfs-raw.cdr']
+    with zipfile.ZipFile(io.BytesIO(data)) as archive:
+        geometry = json.loads(archive.read('raw-gpt-geometry.json'))
+        if geometry != {'image_bytes': 268435456, 'partition_bytes': 268394496,
+                        'partition_start_bytes': 20480, 'sector_size': 512}:
+            raise ValueError('Unexpected native geometry')
+        oracle = json.loads(archive.read(image_pin['oracle_member']))
+        with tempfile.TemporaryDirectory(prefix='dioryx-proof-') as directory:
+            image = Path(directory) / 'apfs-raw.cdr'
+            with archive.open('apfs-raw.cdr') as source, image.open('xb') as destination:
+                shutil.copyfileobj(source, destination, length=1024 * 1024)
+            if digest(image) != image_pin['fixture_sha256']:
+                raise ValueError('Image changed before execution')
+            image.chmod(0o444)
+            args = [str(binary.resolve()), 'live-uncompressed', str(image),
+                    str(geometry['partition_start_bytes']), str(geometry['partition_bytes'])]
+            try:
+                result = subprocess.run(args, check=True, capture_output=True, text=True, timeout=60)
+                observations = compare(result.stdout, oracle)
+                denied = subprocess.run([args[0], 'snapshot', str(image), *args[3:]],
+                                        capture_output=True, text=True, timeout=10)
+                if denied.returncode == 0 or denied.stdout:
+                    raise ValueError('Unsupported snapshot request was not rejected')
+            finally:
+                if digest(image) != image_pin['fixture_sha256']:
+                    raise ValueError('Source changed during experiment')
+            return {'status': 'controlled_experiment_only', 'fixture_sha256': image_pin['fixture_sha256'],
+                    'oracle_sha256': image_pin['oracle_sha256'], 'files': observations,
+                    'snapshot_request_rejected': True, 'source_unchanged': True}
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('archive', type=Path)
+    parser.add_argument('binary', type=Path)
+    args = parser.parse_args()
+    print(json.dumps(run(args.archive, args.binary), indent=2, ensure_ascii=True))
