@@ -50,7 +50,7 @@ Files: `crates/storage-io/src/lib.rs`, `crates/fs-core/src/lib.rs`,
 Consumes seed BlockDevice/read-only wrappers. Produces read-scoped source/view,
 mode and budget contracts; this is not implementation of physical-device writes.
 
-- [ ] Add `read_only_is_not_a_snapshot`, `external_change_invalidates_view`, `snapshot_selection_changes_identity` and `stale_view_rejects_cache_fill`. Implement immutable/captured versus opt-in best-effort identity without treating a read-only handle or hash alone as a snapshot.
+- [~] Add `read_only_is_not_a_snapshot`, `external_change_invalidates_view`, `snapshot_selection_changes_identity` and `stale_view_rejects_cache_fill`. Implement immutable/captured versus opt-in best-effort identity without treating a read-only handle or hash alone as a snapshot.
 - [ ] Add `neutral_layer_preserves_xattrs`, `writer_feature_does_not_grant_write` and `nested_work_draws_parent_budget`. Implement only relevant read capability/domain constraints and shared bounds; run the read-only tests in a resolved writer-enabled build once that profile exists.
 - [ ] Preserve typed short/truncated reads and independent cursors. Keep the correct small file path as the baseline; substrate migration, writer submission and Moka optimisation belong in p6 and do not block this phase.
 
