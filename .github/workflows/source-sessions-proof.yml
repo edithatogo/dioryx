@@ -1,0 +1,45 @@
+name: Source consistency focused RED/GREEN
+on:
+  push:
+    branches: [core/track001-source-consistency-20261129]
+    paths:
+      - 'crates/storage-io/**'
+      - '.github/workflows/source-sessions-proof.yml'
+permissions:
+  contents: read
+jobs:
+  proof:
+    if: github.repository == 'edithatogo/dioryx'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2.22.4
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ff903ebc2de854c965bf16fc9f7d94dbee7838ee
+          path: historical-red
+          persist-credentials: false
+      - name: Verify RED on exact test-only tree
+        working-directory: historical-red
+        shell: bash
+        run: |
+          git rev-parse HEAD
+          test "$(git rev-parse HEAD)" = "ff903ebc2de854c965bf16fc9f7d94dbee7838ee"
+          if cargo test --manifest-path crates/storage-io/Cargo.toml --locked --test source_sessions > "$RUNNER_TEMP/red.log" 2>&1; then
+            cat "$RUNNER_TEMP/red.log"
+            exit 1
+          fi
+          cat "$RUNNER_TEMP/red.log"
+          grep -F 'unresolved imports' "$RUNNER_TEMP/red.log"
+          grep -F 'CapturedImage' "$RUNNER_TEMP/red.log"
+      - name: Verify GREEN on exact implementation tree
+        run: |
+          git rev-parse HEAD
+          cargo test --manifest-path crates/storage-io/Cargo.toml --locked
+          cargo clippy --manifest-path crates/storage-io/Cargo.toml --locked --all-targets -- -D warnings
+          cargo fmt --all -- --check

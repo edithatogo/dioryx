@@ -4,7 +4,9 @@
 use std::fs::File;
 use std::io::{Read, Seek, SeekFrom};
 use std::path::Path;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
+use std::time::SystemTime;
 use thiserror::Error;
 
 #[derive(Debug, Error)]
@@ -134,15 +136,35 @@ pub fn validate_device(device: &dyn BlockDevice) -> Result<()> {
     Ok(())
 }
 
+/// Explicitly describes what the backing bytes establish, not filesystem snapshots.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum SourceConsistency {
+    /// Observes ordinary handle metadata; no atomicity or external-write guarantee.
+    BestEffortLive,
+    /// Owned immutable bytes. Acquisition of those bytes is a separate obligation.
+    ImmutableBytes,
+}
+
 pub struct FileDevice {
     file: Mutex<File>,
     geometry: Geometry,
+    modified: SystemTime,
+    stale: AtomicBool,
 }
 
 impl FileDevice {
-    /// Opens a regular image read-only. The caller must prevent external mutation.
-    /// This seed does not provide a cross-process lock, raw devices, or a cache.
+    /// Compatibility entry point for callers that control the input image.
+    /// A read-only open does not create a snapshot; the caller must prevent
+    /// external mutation for coherent reads. New live consumers must opt in
+    /// explicitly with open_best_effort and retain its consistency label.
     pub fn open(path: impl AsRef<Path>, logical_sector: u32) -> Result<Self> {
+        Self::open_best_effort(path, logical_sector)
+    }
+
+    /// Open a regular file with best-effort mutation detection on the opened
+    /// handle. Length and modification time changes permanently fence the view.
+    /// Same-size writes with an unchanged timestamp may be undetectable.
+    pub fn open_best_effort(path: impl AsRef<Path>, logical_sector: u32) -> Result<Self> {
         let file = File::open(path)?;
         let metadata = file.metadata()?;
         if !metadata.is_file() {
@@ -152,7 +174,30 @@ impl FileDevice {
         Ok(Self {
             file: Mutex::new(file),
             geometry,
+            modified: metadata.modified()?,
+            stale: AtomicBool::new(false),
         })
+    }
+
+    pub fn consistency(&self) -> SourceConsistency {
+        SourceConsistency::BestEffortLive
+    }
+
+    fn check_observation(&self, file: &File) -> Result<()> {
+        if self.stale.load(Ordering::Acquire) {
+            return Err(StorageError::StaleGeneration);
+        }
+        let unchanged = file.metadata().and_then(|meta| {
+            Ok(meta.is_file()
+                && meta.len() == self.geometry.len()
+                && meta.modified()? == self.modified)
+        });
+        if matches!(unchanged, Ok(true)) {
+            Ok(())
+        } else {
+            self.stale.store(true, Ordering::Release);
+            Err(StorageError::StaleGeneration)
+        }
     }
 }
 
@@ -164,13 +209,76 @@ impl BlockDevice for FileDevice {
         StorageCapabilities::READ_ONLY
     }
     fn generation(&self) -> u64 {
+        if let Ok(file) = self.file.lock() {
+            let _ = self.check_observation(&file);
+        } else {
+            self.stale.store(true, Ordering::Release);
+        }
+        u64::from(self.stale.load(Ordering::Acquire))
+    }
+    fn read_exact_at(&self, offset: u64, output: &mut [u8]) -> Result<()> {
+        let mut file = self.file.lock().map_err(|_| StorageError::Poisoned)?;
+        self.check_observation(&file)?;
+        self.geometry.check_range(offset, output.len())?;
+        let result = file
+            .seek(SeekFrom::Start(offset))
+            .and_then(|_| file.read_exact(output));
+        // Check even on I/O failure; no errored buffer is valid data.
+        self.check_observation(&file)?;
+        result?;
+        Ok(())
+    }
+    fn writable(&self) -> Option<&dyn WritableBlockDevice> {
+        None
+    }
+}
+
+/// Bounded immutable owned bytes, not a method of capturing a changing file.
+/// The caller supplies already acquired bytes; this type makes no claim about
+/// atomicity or identity of the source from which they were acquired.
+pub struct CapturedImage {
+    bytes: Arc<[u8]>,
+    geometry: Geometry,
+}
+
+impl CapturedImage {
+    pub fn new(bytes: Arc<[u8]>, logical_sector: u32, max_bytes: u64) -> Result<Self> {
+        let len = u64::try_from(bytes.len()).map_err(|_| StorageError::ResourceLimit)?;
+        if len > max_bytes {
+            return Err(StorageError::ResourceLimit);
+        }
+        Ok(Self {
+            geometry: Geometry::new(len, logical_sector, logical_sector)?,
+            bytes,
+        })
+    }
+
+    pub fn consistency(&self) -> SourceConsistency {
+        SourceConsistency::ImmutableBytes
+    }
+}
+
+impl BlockDevice for CapturedImage {
+    fn geometry(&self) -> Geometry {
+        self.geometry
+    }
+    fn capabilities(&self) -> StorageCapabilities {
+        StorageCapabilities::READ_ONLY
+    }
+    fn generation(&self) -> u64 {
         0
     }
     fn read_exact_at(&self, offset: u64, output: &mut [u8]) -> Result<()> {
         self.geometry.check_range(offset, output.len())?;
-        let mut file = self.file.lock().map_err(|_| StorageError::Poisoned)?;
-        file.seek(SeekFrom::Start(offset))?;
-        file.read_exact(output)?;
+        let start = usize::try_from(offset).map_err(|_| StorageError::OutOfBounds)?;
+        let end = start
+            .checked_add(output.len())
+            .ok_or(StorageError::OutOfBounds)?;
+        let input = self
+            .bytes
+            .get(start..end)
+            .ok_or(StorageError::OutOfBounds)?;
+        output.copy_from_slice(input);
         Ok(())
     }
     fn writable(&self) -> Option<&dyn WritableBlockDevice> {
