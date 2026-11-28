@@ -1,0 +1,30 @@
+name: Controlled APFS reader experiment
+on:
+  push:
+    branches: [experiment/track002-apfs-proof-20261129]
+    paths:
+      - 'tests/native/apfs-proof/**'
+      - '.github/workflows/apfs-proof.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  proof:
+    if: github.repository == 'edithatogo/dioryx' && github.ref == 'refs/heads/experiment/track002-apfs-proof-20261129'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Install pinned toolchain
+        run: rustup toolchain install 1.100.0 --profile minimal --component rustfmt,clippy
+      - name: Generate isolated experimental lock
+        working-directory: tests/native/apfs-proof
+        run: |
+          cargo generate-lockfile
+          echo 'BEGIN EXPERIMENT LOCK'
+          cat Cargo.lock
+          echo 'END EXPERIMENT LOCK'
+      - name: Test bounded reader contract
+        run: cargo test --manifest-path tests/native/apfs-proof/Cargo.toml --locked --test bounded

@@ -1,0 +1,24 @@
+[package]
+name = "dioryx-apfs-proof"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100"
+publish = false
+
+# An isolated controlled experiment; never a default workspace dependency.
+[workspace]
+
+[dependencies]
+apfs = "=0.4.1"
+dioryx-storage = { path = "../../../crates/storage-io" }
+dioryx-volumes = { path = "../../../crates/volume-core" }
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+todo = "deny"
+unimplemented = "deny"
