@@ -1,7 +1,7 @@
-name: Controlled APFS reader experiment
+name: Controlled filesystem reader experiments
 on:
   push:
-    branches: [experiment/track002-apfs-proof-20261129]
+    branches: [experiment/track002-apfs-proof-20261129, experiment/track003-exfat-proof-20261129]
     paths:
       - 'tests/native/apfs-proof/**'
       - '.github/workflows/apfs-proof.yml'
@@ -11,7 +11,7 @@ permissions:
   actions: read
 jobs:
   proof:
-    if: github.repository == 'edithatogo/dioryx' && github.ref == 'refs/heads/experiment/track002-apfs-proof-20261129'
+    if: github.repository == 'edithatogo/dioryx' && (github.ref == 'refs/heads/experiment/track002-apfs-proof-20261129' || github.ref == 'refs/heads/experiment/track003-exfat-proof-20261129' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'))
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
@@ -26,17 +26,52 @@ jobs:
           python-version: '3.12'
       - name: Install pinned toolchain
         run: rustup toolchain install 1.100.0 --profile minimal --component rustfmt,clippy
-      - name: Check and build isolated experiment
+      - name: Check and build isolated APFS reader
         run: |
           cargo test --manifest-path tests/native/apfs-proof/Cargo.toml --locked
           cargo clippy --manifest-path tests/native/apfs-proof/Cargo.toml --locked --all-targets -- -D warnings
           cargo build --manifest-path tests/native/apfs-proof/Cargo.toml --locked
-          cargo tree --manifest-path tests/native/apfs-proof/Cargo.toml --locked
-      - name: Fetch exact previously generated candidate
+      - name: Prepare exact reviewed exFAT source patch and lock
+        working-directory: tests/native/apfs-proof
+        run: |
+          cargo fetch --locked
+          python3 prepare_fstool.py "$RUNNER_TEMP/fstool-patch"
+          cp Cargo.lock "$RUNNER_TEMP/original-reader.lock"
+          mkdir -p .cargo
+          test ! -e .cargo/config.toml
+          printf '[patch.crates-io.fstool]\npath = "%s/fstool-patch/fstool-0.5.4"\n' "$RUNNER_TEMP" > .cargo/config.toml
+          cargo update -p fstool --offline
+          python3 - <<'PY'
+          import os, tomllib
+          from pathlib import Path
+          before = tomllib.loads((Path(os.environ["RUNNER_TEMP"]) / "original-reader.lock").read_text())
+          after = tomllib.loads(Path("Cargo.lock").read_text())
+          package = next(p for p in before["package"] if p["name"] == "fstool")
+          del package["source"]
+          del package["checksum"]
+          if before != after:
+              raise SystemExit("Unreviewed dependency resolution drift")
+          print("Only fstool registry identity replaced by verified local path")
+          PY
+          sha256sum Cargo.lock
+      - name: Check and build patched isolated exFAT reader
+        working-directory: tests/native/apfs-proof
+        run: |
+          cargo test --locked --offline --no-default-features --features exfat-reader
+          cargo clippy --locked --offline --no-default-features --features exfat-reader --all-targets -- -D warnings
+          cargo build --locked --offline --no-default-features --features exfat-reader
+          cargo tree --locked --offline --all-features
+          cp "$RUNNER_TEMP/original-reader.lock" Cargo.lock
+          rm .cargo/config.toml
+          git diff --exit-code -- Cargo.lock
+      - name: Fetch exact previously generated candidates
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh api repos/edithatogo/dioryx/actions/artifacts/15240991891/zip > "$RUNNER_TEMP/apfs-candidate.zip"
-      - name: Execute controlled native comparison
+        run: |
+          gh api repos/edithatogo/dioryx/actions/artifacts/15240991891/zip > "$RUNNER_TEMP/apfs-candidate.zip"
+          gh api repos/edithatogo/dioryx/actions/artifacts/15241215522/zip > "$RUNNER_TEMP/exfat-candidate.zip"
+      - name: Execute controlled native comparisons
         run: |
           ulimit -v 2097152
           python3 tests/native/apfs-proof/compare.py "$RUNNER_TEMP/apfs-candidate.zip" tests/native/apfs-proof/target/debug/dioryx-apfs-proof
+          python3 tests/native/apfs-proof/compare.py "$RUNNER_TEMP/exfat-candidate.zip" tests/native/apfs-proof/target/debug/dioryx-exfat-proof --kind exfat

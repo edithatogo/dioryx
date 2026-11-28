@@ -4,14 +4,31 @@ version = "0.1.0"
 edition = "2024"
 rust-version = "1.100"
 publish = false
+autobins = false
 
 # An isolated controlled experiment; never a default workspace dependency.
 [workspace]
 
 [dependencies]
-apfs = "=0.4.1"
+apfs = { version = "=0.4.1", optional = true }
+fstool = { version = "=0.5.4", default-features = false, features = ["std", "exfat"], optional = true }
 dioryx-storage = { path = "../../../crates/storage-io" }
 dioryx-volumes = { path = "../../../crates/volume-core" }
+
+[features]
+default = ["apfs-reader"]
+apfs-reader = ["dep:apfs"]
+exfat-reader = ["dep:fstool"]
+
+[[bin]]
+name = "dioryx-apfs-proof"
+path = "src/main.rs"
+required-features = ["apfs-reader"]
+
+[[bin]]
+name = "dioryx-exfat-proof"
+path = "src/exfat_main.rs"
+required-features = ["exfat-reader"]
 
 [lints.rust]
 unsafe_code = "forbid"

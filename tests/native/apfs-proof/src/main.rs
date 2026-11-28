@@ -1,19 +1,10 @@
 #![forbid(unsafe_code)]
 use apfs::{ApfsVolume, EntryKind};
-use dioryx_apfs_proof::BoundedReader;
+use dioryx_apfs_proof::{BoundedReader, hex};
 use dioryx_storage::FileDevice;
 use dioryx_volumes::SliceDevice;
-use std::fmt::Write as _;
 use std::io::{self, Read};
 use std::sync::Arc;
-
-fn hex(bytes: &[u8]) -> Result<String, std::fmt::Error> {
-    let mut result = String::with_capacity(bytes.len() * 2);
-    for byte in bytes {
-        write!(&mut result, "{byte:02x}")?;
-    }
-    Ok(result)
-}
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args: Vec<String> = std::env::args().collect();

@@ -20,7 +20,7 @@ def digest(path):
         return hashlib.file_digest(stream, 'sha256').hexdigest()
 
 
-def compare(stdout, oracle):
+def compare(stdout, oracle, *, metadata=True):
     expected = {item['os_name_hex']: item for item in oracle}
     actual = {}
     for line in stdout.splitlines():
@@ -31,12 +31,14 @@ def compare(stdout, oracle):
         ref = expected[name]
         if (int(size) != len(data) or len(data) != ref['size']
                 or hashlib.sha256(data).hexdigest() != ref['sha256']
-                or int(mode) & 0o7777 != ref['os_mode'] & 0o7777
-                or int(mtime) != ref['os_mtime_ns']):
+                or (metadata and (int(mode) & 0o7777 != ref['os_mode'] & 0o7777
+                                  or int(mtime) != ref['os_mtime_ns']))
+                or (not metadata and (mode != '-' or mtime != '-'))):
             raise ValueError(f'Native content or metadata mismatch: {ref["name"]}')
         actual[name] = {'name': ref['name'], 'size': len(data),
-                        'sha256': ref['sha256'], 'mtime_ns': int(mtime),
-                        'permissions': int(mode) & 0o7777}
+                        'sha256': ref['sha256']}
+        if metadata:
+            actual[name].update(mtime_ns=int(mtime), permissions=int(mode) & 0o7777)
     if set(actual) != set(expected) or len(actual) != 6:
         raise ValueError('Native directory inventory mismatch')
     return list(actual.values())
@@ -85,7 +87,9 @@ def run(archive_path, binary):
             args = [str(binary.resolve()), 'live-uncompressed', str(image),
                     str(geometry['partition_start_bytes']), str(geometry['partition_bytes'])]
             try:
-                result = subprocess.run(args, check=True, capture_output=True, text=True, timeout=60)
+                result = subprocess.run(args, capture_output=True, text=True, timeout=60)
+                if result.returncode:
+                    raise ValueError(f'Native reader exit {result.returncode}: {result.stderr[:2048].strip()}')
                 observations = compare(result.stdout, oracle)
                 denied = subprocess.run([args[0], 'snapshot', str(image), *args[3:]],
                                         capture_output=True, text=True, timeout=10)
@@ -112,9 +116,58 @@ def run(archive_path, binary):
                     'controlled_rejections': rejections}
 
 
+def run_exfat(archive_path, binary):
+    pin = json.loads((ROOT / 'tests/fixtures/candidate-pins.json').read_text())['candidates']['exfat-expanded']
+    data = read_archive(archive_path)
+    verify_candidate(data, pin)
+    image_pin = pin['images']['exfat.img']
+    with zipfile.ZipFile(io.BytesIO(data)) as archive:
+        oracle = json.loads(archive.read(image_pin['oracle_member']))
+        with tempfile.TemporaryDirectory(prefix='dioryx-exfat-proof-') as directory:
+            image = Path(directory) / 'exfat.img'
+            with archive.open('exfat.img') as source, image.open('xb') as destination:
+                shutil.copyfileobj(source, destination, length=1024 * 1024)
+            if digest(image) != image_pin['fixture_sha256']:
+                raise ValueError('Image changed before execution')
+            image.chmod(0o444)
+            args = [str(binary.resolve()), 'read-only', str(image)]
+            try:
+                result = subprocess.run(args, capture_output=True, text=True, timeout=60)
+                if result.returncode:
+                    raise ValueError(f'Native reader exit {result.returncode}: {result.stderr[:2048].strip()}')
+                observations = compare(result.stdout, oracle, metadata=False)
+                denied = subprocess.run([args[0], 'write', str(image)], capture_output=True,
+                                        text=True, timeout=10)
+                if denied.returncode != 1 or denied.stdout:
+                    raise ValueError('Unsupported write request was not rejected cleanly')
+
+                def corrupt_boot(stream):
+                    stream.seek(3)
+                    stream.write(b'BADFS   ')
+
+                def truncate_volume(stream):
+                    stream.truncate(image.stat().st_size - 512)
+
+                rejections = [
+                    reject_variant(args, image, 'bad-exfat-boot', corrupt_boot),
+                    reject_variant(args, image, 'truncated-exfat', truncate_volume),
+                ]
+            finally:
+                if digest(image) != image_pin['fixture_sha256']:
+                    raise ValueError('Source changed during experiment')
+            return {'status': 'controlled_experiment_only', 'filesystem': 'exfat',
+                    'fixture_sha256': image_pin['fixture_sha256'],
+                    'oracle_sha256': image_pin['oracle_sha256'], 'files': observations,
+                    'metadata_scope': 'names, lengths, contents only; timestamps and POSIX permissions not compared',
+                    'write_request_rejected': True, 'source_unchanged': True,
+                    'controlled_rejections': rejections}
+
+
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('archive', type=Path)
     parser.add_argument('binary', type=Path)
+    parser.add_argument('--kind', choices=('apfs', 'exfat'), default='apfs')
     args = parser.parse_args()
-    print(json.dumps(run(args.archive, args.binary), indent=2, ensure_ascii=True))
+    runner = run if args.kind == 'apfs' else run_exfat
+    print(json.dumps(runner(args.archive, args.binary), indent=2, ensure_ascii=True))
