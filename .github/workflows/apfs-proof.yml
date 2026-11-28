@@ -26,15 +26,40 @@ jobs:
           python-version: '3.12'
       - name: Install pinned toolchain
         run: rustup toolchain install 1.100.0 --profile minimal --component rustfmt,clippy
-      - name: Check and build isolated readers
+      - name: Check and build isolated APFS reader
         run: |
           cargo test --manifest-path tests/native/apfs-proof/Cargo.toml --locked
           cargo clippy --manifest-path tests/native/apfs-proof/Cargo.toml --locked --all-targets -- -D warnings
           cargo build --manifest-path tests/native/apfs-proof/Cargo.toml --locked
-          cargo test --manifest-path tests/native/apfs-proof/Cargo.toml --locked --no-default-features --features exfat-reader
-          cargo clippy --manifest-path tests/native/apfs-proof/Cargo.toml --locked --no-default-features --features exfat-reader --all-targets -- -D warnings
-          cargo build --manifest-path tests/native/apfs-proof/Cargo.toml --locked --no-default-features --features exfat-reader
-          cargo tree --manifest-path tests/native/apfs-proof/Cargo.toml --locked --all-features
+      - name: Prepare exact reviewed exFAT source patch and lock
+        working-directory: tests/native/apfs-proof
+        run: |
+          cargo fetch --locked
+          python3 prepare_fstool.py "$RUNNER_TEMP/fstool-patch"
+          cp Cargo.lock "$RUNNER_TEMP/original-reader.lock"
+          cargo --config "patch.crates-io.fstool.path='$RUNNER_TEMP/fstool-patch/fstool-0.5.4'" update -p fstool --offline
+          python3 - <<'PY'
+          import os, tomllib
+          from pathlib import Path
+          before = tomllib.loads((Path(os.environ["RUNNER_TEMP"]) / "original-reader.lock").read_text())
+          after = tomllib.loads(Path("Cargo.lock").read_text())
+          package = next(p for p in before["package"] if p["name"] == "fstool")
+          del package["source"]
+          del package["checksum"]
+          if before != after:
+              raise SystemExit("Unreviewed dependency resolution drift")
+          print("Only fstool registry identity replaced by verified local path")
+          PY
+          sha256sum Cargo.lock
+      - name: Check and build patched isolated exFAT reader
+        working-directory: tests/native/apfs-proof
+        run: |
+          config="patch.crates-io.fstool.path='$RUNNER_TEMP/fstool-patch/fstool-0.5.4'"
+          cargo --config "$config" test --locked --offline --no-default-features --features exfat-reader
+          cargo --config "$config" clippy --locked --offline --no-default-features --features exfat-reader --all-targets -- -D warnings
+          cargo --config "$config" build --locked --offline --no-default-features --features exfat-reader
+          cargo --config "$config" tree --locked --offline --all-features
+          cp "$RUNNER_TEMP/original-reader.lock" Cargo.lock
       - name: Fetch exact previously generated candidates
         env:
           GH_TOKEN: ${{ github.token }}

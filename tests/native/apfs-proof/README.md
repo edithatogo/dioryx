@@ -64,3 +64,20 @@ timestamp semantics on exFAT. Test invalid boot signature, truncated volume,
 write-mode denial and source preservation on disposable copies only.
 Re-run APFS proof using the expanded isolated lock, separate feature selections.
 No production dependency, writer, raw-device access, release or qualification.
+
+## NoFatChain correction experiment
+
+[Original native failure](https://github.com/edithatogo/dioryx/actions/runs/46197869621):
+the genuine native exFAT directory has NoFatChain set and FAT[6]=FREE. The
+hosted reader at v0.5.4 discards that directory's Stream Extension on both
+listing and file resolution. Do not repair the fixture to accommodate it.
+`prepare_fstool.py` applies a narrowly scoped deterministic source patch to
+an exact checksum-pinned published crate in the runner's disposable directory.
+The original MIT license remains intact; upstream
+https://github.com/KarpelesLab/fstool/tree/1a1bd0272e7e76997f8023a5414f590242683e60.
+The patch replaces duplicate read traversal with one directory reader retaining
+NoFatChain, DataLength and ValidDataLength; the root still follows its FAT.
+Reject inconsistent geometry and short directory streams. No writer code is
+changed or enabled. The runner checks that the temporary Cargo resolution
+changes only the fstool source identity and then builds with --locked --offline.
+No publication, upstream submission or production admission is implied.
