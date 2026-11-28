@@ -62,6 +62,9 @@ impl Read for BoundedReader {
         self.source
             .read_exact_at(self.position, &mut out[..count])
             .map_err(io::Error::other)?;
+        if self.generation != self.source.generation() {
+            return Err(io::Error::other("source generation changed during read"));
+        }
         self.position += count as u64;
         Ok(count)
     }

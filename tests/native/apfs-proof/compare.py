@@ -42,6 +42,28 @@ def compare(stdout, oracle):
     return list(actual.values())
 
 
+def reject_variant(args, image, label, change):
+    """Mutate only a separately created regular-file derivative."""
+    variant = image.with_name(label + '.cdr')
+    shutil.copyfile(image, variant)
+    variant.chmod(0o600)
+    with variant.open('r+b') as stream:
+        change(stream)
+    before = digest(variant)
+    variant.chmod(0o444)
+    try:
+        result = subprocess.run([args[0], args[1], str(variant), *args[3:]],
+                                capture_output=True, text=True, timeout=60)
+        if result.returncode != 1 or result.stdout:
+            raise ValueError(f'{label}: expected a clean nonzero rejection without partial output; '
+                             f'got {result.returncode}')
+        return {'case': label, 'sha256': before, 'exit_code': result.returncode,
+                'diagnostic': result.stderr[:1024].strip()}
+    finally:
+        if digest(variant) != before:
+            raise ValueError(f'{label}: derivative changed during read')
+
+
 def run(archive_path, binary):
     pin = json.loads((ROOT / 'tests/fixtures/candidate-pins.json').read_text())['candidates']['apfs-expanded']
     data = read_archive(archive_path)
@@ -67,14 +89,27 @@ def run(archive_path, binary):
                 observations = compare(result.stdout, oracle)
                 denied = subprocess.run([args[0], 'snapshot', str(image), *args[3:]],
                                         capture_output=True, text=True, timeout=10)
-                if denied.returncode == 0 or denied.stdout:
-                    raise ValueError('Unsupported snapshot request was not rejected')
+                if denied.returncode != 1 or denied.stdout:
+                    raise ValueError('Unsupported snapshot request was not rejected cleanly')
+
+                def corrupt_nxsb(stream):
+                    stream.seek(geometry['partition_start_bytes'] + 32)
+                    stream.write(b'BAD!')
+
+                def truncate_partition(stream):
+                    stream.truncate(geometry['partition_start_bytes'] + geometry['partition_bytes'] - 512)
+
+                rejections = [
+                    reject_variant(args, image, 'bad-nxsb-magic', corrupt_nxsb),
+                    reject_variant(args, image, 'truncated-partition', truncate_partition),
+                ]
             finally:
                 if digest(image) != image_pin['fixture_sha256']:
                     raise ValueError('Source changed during experiment')
             return {'status': 'controlled_experiment_only', 'fixture_sha256': image_pin['fixture_sha256'],
                     'oracle_sha256': image_pin['oracle_sha256'], 'files': observations,
-                    'snapshot_request_rejected': True, 'source_unchanged': True}
+                    'snapshot_request_rejected': True, 'source_unchanged': True,
+                    'controlled_rejections': rejections}
 
 
 if __name__ == '__main__':
