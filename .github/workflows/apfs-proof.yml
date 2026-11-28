@@ -26,26 +26,23 @@ jobs:
           python-version: '3.12'
       - name: Install pinned toolchain
         run: rustup toolchain install 1.100.0 --profile minimal --component rustfmt,clippy
-      - name: Resolve isolated candidate lock for RED
-        working-directory: tests/native/apfs-proof
-        run: |
-          cargo generate-lockfile
-          echo 'BEGIN EXPERIMENT LOCK'
-          cat Cargo.lock
-          echo 'END EXPERIMENT LOCK'
-      - name: RED write-denial adapter contract
-        run: cargo test --manifest-path tests/native/apfs-proof/Cargo.toml --locked --no-default-features --features exfat-reader --test bounded
-      - name: Check and build isolated experiment
+      - name: Check and build isolated readers
         run: |
           cargo test --manifest-path tests/native/apfs-proof/Cargo.toml --locked
           cargo clippy --manifest-path tests/native/apfs-proof/Cargo.toml --locked --all-targets -- -D warnings
           cargo build --manifest-path tests/native/apfs-proof/Cargo.toml --locked
-          cargo tree --manifest-path tests/native/apfs-proof/Cargo.toml --locked
-      - name: Fetch exact previously generated candidate
+          cargo test --manifest-path tests/native/apfs-proof/Cargo.toml --locked --no-default-features --features exfat-reader
+          cargo clippy --manifest-path tests/native/apfs-proof/Cargo.toml --locked --no-default-features --features exfat-reader --all-targets -- -D warnings
+          cargo build --manifest-path tests/native/apfs-proof/Cargo.toml --locked --no-default-features --features exfat-reader
+          cargo tree --manifest-path tests/native/apfs-proof/Cargo.toml --locked --all-features
+      - name: Fetch exact previously generated candidates
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh api repos/edithatogo/dioryx/actions/artifacts/15240991891/zip > "$RUNNER_TEMP/apfs-candidate.zip"
-      - name: Execute controlled native comparison
+        run: |
+          gh api repos/edithatogo/dioryx/actions/artifacts/15240991891/zip > "$RUNNER_TEMP/apfs-candidate.zip"
+          gh api repos/edithatogo/dioryx/actions/artifacts/15241215522/zip > "$RUNNER_TEMP/exfat-candidate.zip"
+      - name: Execute controlled native comparisons
         run: |
           ulimit -v 2097152
           python3 tests/native/apfs-proof/compare.py "$RUNNER_TEMP/apfs-candidate.zip" tests/native/apfs-proof/target/debug/dioryx-apfs-proof
+          python3 tests/native/apfs-proof/compare.py "$RUNNER_TEMP/exfat-candidate.zip" tests/native/apfs-proof/target/debug/dioryx-exfat-proof --kind exfat

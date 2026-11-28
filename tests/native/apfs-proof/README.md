@@ -44,3 +44,23 @@ native harness also creates separate disposable bad-NXSB and truncated-partition
 copies and requires a clean error exit without output or source modification.
 These are separate parser-open and slice-boundary cases, not general GPT
 validation or hostile-image qualification. Fresh hosted evidence required.
+
+## Second candidate: controlled exFAT
+
+Track 003/p1, issue #16. APFS isolated experiment merged in #18. Reuse its
+bounded cursor rather than introduce a second storage layer. The exact
+fstool v0.5.4 source (MIT, upstream KarpelesLab/fstool commit
+1a1bd0272e7e76997f8023a5414f590242683e60) exposes inherent read-only call
+paths Exfat::open, list_path and open_file_reader. The more generic Filesystem
+trait can materialize staged mutations; do not call it for this experiment.
+The first-party adapter denies write, flush, positional write, zero and sync.
+The source is additionally a read-only FileDevice. RED 46197635534 reproduced
+the missing authority adapter; Cargo generated the exact isolated expanded lock.
+The fstool candidate is optional (std/exfat, default features disabled); fs-pc
+remains a candidate pending exact-source review. Neither is admitted.
+Compare the six files against the pinned native Linux kernel/exfatprogs oracle,
+including names, size and content. Do not assert POSIX permissions or nanosecond
+timestamp semantics on exFAT. Test invalid boot signature, truncated volume,
+write-mode denial and source preservation on disposable copies only.
+Re-run APFS proof using the expanded isolated lock, separate feature selections.
+No production dependency, writer, raw-device access, release or qualification.

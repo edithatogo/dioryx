@@ -25,6 +25,11 @@ name = "dioryx-apfs-proof"
 path = "src/main.rs"
 required-features = ["apfs-reader"]
 
+[[bin]]
+name = "dioryx-exfat-proof"
+path = "src/exfat_main.rs"
+required-features = ["exfat-reader"]
+
 [lints.rust]
 unsafe_code = "forbid"
 
