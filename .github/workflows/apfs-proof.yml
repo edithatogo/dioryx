@@ -37,7 +37,10 @@ jobs:
           cargo fetch --locked
           python3 prepare_fstool.py "$RUNNER_TEMP/fstool-patch"
           cp Cargo.lock "$RUNNER_TEMP/original-reader.lock"
-          cargo --config "patch.crates-io.fstool.path='$RUNNER_TEMP/fstool-patch/fstool-0.5.4'" update -p fstool --offline
+          mkdir -p .cargo
+          test ! -e .cargo/config.toml
+          printf '[patch.crates-io.fstool]\npath = "%s/fstool-patch/fstool-0.5.4"\n' "$RUNNER_TEMP" > .cargo/config.toml
+          cargo update -p fstool --offline
           python3 - <<'PY'
           import os, tomllib
           from pathlib import Path
@@ -54,12 +57,13 @@ jobs:
       - name: Check and build patched isolated exFAT reader
         working-directory: tests/native/apfs-proof
         run: |
-          config="patch.crates-io.fstool.path='$RUNNER_TEMP/fstool-patch/fstool-0.5.4'"
-          cargo --config "$config" test --locked --offline --no-default-features --features exfat-reader
-          cargo --config "$config" clippy --locked --offline --no-default-features --features exfat-reader --all-targets -- -D warnings
-          cargo --config "$config" build --locked --offline --no-default-features --features exfat-reader
-          cargo --config "$config" tree --locked --offline --all-features
+          cargo test --locked --offline --no-default-features --features exfat-reader
+          cargo clippy --locked --offline --no-default-features --features exfat-reader --all-targets -- -D warnings
+          cargo build --locked --offline --no-default-features --features exfat-reader
+          cargo tree --locked --offline --all-features
           cp "$RUNNER_TEMP/original-reader.lock" Cargo.lock
+          rm .cargo/config.toml
+          git diff --exit-code -- Cargo.lock
       - name: Fetch exact previously generated candidates
         env:
           GH_TOKEN: ${{ github.token }}
