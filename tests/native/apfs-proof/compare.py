@@ -87,7 +87,9 @@ def run(archive_path, binary):
             args = [str(binary.resolve()), 'live-uncompressed', str(image),
                     str(geometry['partition_start_bytes']), str(geometry['partition_bytes'])]
             try:
-                result = subprocess.run(args, check=True, capture_output=True, text=True, timeout=60)
+                result = subprocess.run(args, capture_output=True, text=True, timeout=60)
+                if result.returncode:
+                    raise ValueError(f'Native reader exit {result.returncode}: {result.stderr[:2048].strip()}')
                 observations = compare(result.stdout, oracle)
                 denied = subprocess.run([args[0], 'snapshot', str(image), *args[3:]],
                                         capture_output=True, text=True, timeout=10)
@@ -130,7 +132,9 @@ def run_exfat(archive_path, binary):
             image.chmod(0o444)
             args = [str(binary.resolve()), 'read-only', str(image)]
             try:
-                result = subprocess.run(args, check=True, capture_output=True, text=True, timeout=60)
+                result = subprocess.run(args, capture_output=True, text=True, timeout=60)
+                if result.returncode:
+                    raise ValueError(f'Native reader exit {result.returncode}: {result.stderr[:2048].strip()}')
                 observations = compare(result.stdout, oracle, metadata=False)
                 denied = subprocess.run([args[0], 'write', str(image)], capture_output=True,
                                         text=True, timeout=10)

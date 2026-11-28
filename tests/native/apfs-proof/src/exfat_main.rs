@@ -16,10 +16,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     let source = Arc::new(FileDevice::open(&args[2], 512)?);
     let mut device = ReadOnlyFstoolDevice::new(source, 256 * 1024 * 1024, 100_000)?;
-    let volume = Exfat::open(&mut device)?;
-    let entries = volume.list_path(&mut device, "/example")?;
+    let volume = Exfat::open(&mut device).map_err(|err| io::Error::other(format!("open: {err}")))?;
+    let entries = volume.list_path(&mut device, "/example").map_err(|err| io::Error::other(format!("list: {err}")))?;
     if entries.len() != 6 {
-        return Err(io::Error::other("unexpected directory cardinality").into());
+        return Err(io::Error::other(format!("unexpected directory cardinality: {}", entries.len())).into());
     }
     for entry in entries {
         if !matches!(entry.kind, EntryKind::Regular)
@@ -34,9 +34,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let path = format!("/example/{}", entry.name);
         let mut bytes = Vec::new();
         volume
-            .open_file_reader(&mut device, &path)?
+            .open_file_reader(&mut device, &path)
+            .map_err(|err| io::Error::other(format!("open file {path}: {err}")))?
             .take(4098)
-            .read_to_end(&mut bytes)?;
+            .read_to_end(&mut bytes)
+            .map_err(|err| io::Error::other(format!("read file {path}: {err}")))?;
         if bytes.len() as u64 != entry.size {
             return Err(io::Error::other("content length differs from metadata").into());
         }
