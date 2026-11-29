@@ -172,7 +172,6 @@ impl Timestamp {
     }
 }
 
-
 /// Distinguish on-disk evidence, policy-generated metadata, absent fields and
 /// fields a backend cannot faithfully read. Never infer absence from unsupported.
 #[derive(Clone, Debug, Eq, PartialEq)]

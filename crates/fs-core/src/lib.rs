@@ -242,8 +242,8 @@ impl DirectoryListing {
             if cookie >> 32 != u64::from(self.listing) {
                 return Err(FsError::StaleCookie);
             }
-            let offset = usize::try_from(cookie & u64::from(u32::MAX))
-                .map_err(|_| FsError::StaleCookie)?;
+            let offset =
+                usize::try_from(cookie & u64::from(u32::MAX)).map_err(|_| FsError::StaleCookie)?;
             if offset == 0 || offset >= self.entries.len() {
                 return Err(FsError::StaleCookie);
             }
