@@ -1,10 +1,19 @@
 name: Controlled overlay persistence candidate
 on:
   push:
-    branches: [experiment/track005-redb-proof-20261129]
+    branches: [main, experiment/track005-redb-proof-20261129]
     paths:
       - 'tests/native/overlay-proof/**'
       - '.github/workflows/overlay-proof.yml'
+      - 'deny.toml'
+      - 'rust-toolchain.toml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'tests/native/overlay-proof/**'
+      - '.github/workflows/overlay-proof.yml'
+      - 'deny.toml'
+      - 'rust-toolchain.toml'
 permissions:
   contents: read
 jobs:
