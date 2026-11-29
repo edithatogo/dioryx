@@ -27,7 +27,7 @@ fn table() -> Result<Vec<u8>, Box<dyn std::error::Error>> {
         attribute_bits: 0,
         partition_name: "second".into(),
     };
-    gpt.write_protective_mbr_into(&mut image)?;
+    GPT::write_protective_mbr_into(&mut image, SECTOR)?;
     gpt.write_into(&mut image)?;
     Ok(image.into_inner())
 }
@@ -54,5 +54,13 @@ fn corrupt_primary_backup_and_array_never_fall_back()
         assert!(discover_gpt(&mut Cursor::new(bad), SECTOR * SECTORS, SECTOR).is_err());
     }
     assert!(discover_gpt(&mut Cursor::new(image), SECTOR * (SECTORS - 1), SECTOR).is_err());
+    Ok(())
+}
+
+#[test]
+fn hybrid_mbr_never_passes() -> Result<(), Box<dyn std::error::Error>> {
+    let mut image = table()?;
+    image[466] = 0x83;
+    assert!(discover_gpt(&mut Cursor::new(image), SECTOR * SECTORS, SECTOR).is_err());
     Ok(())
 }

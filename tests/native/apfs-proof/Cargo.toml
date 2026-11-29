@@ -32,6 +32,11 @@ name = "dioryx-exfat-proof"
 path = "src/exfat_main.rs"
 required-features = ["exfat-reader"]
 
+[[bin]]
+name = "dioryx-gpt-proof"
+path = "src/gpt_main.rs"
+required-features = ["gpt-reader"]
+
 [lints.rust]
 unsafe_code = "forbid"
 

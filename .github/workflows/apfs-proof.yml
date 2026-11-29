@@ -149,13 +149,8 @@ jobs:
           persist-credentials: false
       - name: Install pinned Rust
         run: rustup toolchain install 1.100.0 --profile minimal
-      - name: Resolve isolated candidate lock for the RED gate
-        working-directory: tests/native/apfs-proof
+      - name: Test and build exact locked GPT candidate
         run: |
-          cp Cargo.lock "$RUNNER_TEMP/prior-reader.lock"
-          cargo metadata --all-features --format-version 1 > "$RUNNER_TEMP/partition-metadata.json"
-          echo 'BEGIN GPT CANDIDATE LOCK'
-          cat Cargo.lock
-          echo 'END GPT CANDIDATE LOCK'
-      - name: Run focused structural RED gate
-        run: cargo test --manifest-path tests/native/apfs-proof/Cargo.toml --locked --no-default-features --features gpt-reader --test gpt_contract
+          cargo test --manifest-path tests/native/apfs-proof/Cargo.toml --locked --no-default-features --features gpt-reader --test gpt_contract
+          cargo clippy --manifest-path tests/native/apfs-proof/Cargo.toml --locked --no-default-features --features gpt-reader --all-targets -- -D warnings
+          cargo build --manifest-path tests/native/apfs-proof/Cargo.toml --locked --no-default-features --features gpt-reader
