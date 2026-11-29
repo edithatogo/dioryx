@@ -68,6 +68,8 @@ Consumes p2 bounded reads; produces only the formats used by the next backend.
 - [ ] Add `backing_path_requires_authorized_handle`, aliased/missing member and cycle tests. Resolver authority is explicit handles/ranges; no implicit paths, network requests or host-device scans.
 - [ ] Add UDIF only for the APFS DMG consumer with `spool_limit_precedes_write`, decompressor truncation and parent-budget tests. Use private bounded staging, not an invented random-access decoder; no sparseimage claim from native fixture provenance. Add parser fuzz entry points now.
 
+**Controlled GPT evidence (#24):** pinned gptman 3.1.1, no default features, isolated dependency graph only. [Native/structural/assurance run 46261979744](https://github.com/edithatogo/dioryx/actions/runs/46261979744) passed on `2dc3eeb1bb4519c8d138bd95d071ea3a2a984caa`: both header/array CRCs, no fallback, hybrid protective MBR rejection, valid-CRC overlapping/duplicate/out-of-range partitions, exact raw name bytes; native original GPT and mixed-volume discovery matched independent native geometry and both native file oracles. Reader uses shared bounded cursor. No general 4KiB GPT, MBR, hostile parser, fixture/backend or profile admission. Fresh receiving-tree checks and review after rebase required.
+
 ## p4 — Read metadata and capability projection
 
 Prerequisites: `track-001-workspace-and-core-traits#p2`.
@@ -76,8 +78,8 @@ Files: `crates/semantics-core/src/lib.rs`, `crates/fs-core/src/lib.rs`,
 `crates/semantics-core/tests/projection_fidelity.rs`, `crates/fs-core/tests/read_contract.rs`.
 Produces read/list/stat/name/metadata semantics, not the complete mounted mutation API.
 
-- [ ] Pin `raw_names_survive_display_normalization`, `unknown_local_time_is_not_utc`, `unsupported_differs_from_absent_metadata` and `required_feature_fails_before_effects`. Implement typed precision/provenance and declared content-only versus faithful export policy.
-- [ ] Pin bounded read-directory pagination, view-scoped node identity and stale-cookie errors. Test against APFS, then exFAT before proposing read API stability; do not require unimplemented rename/unlink to finish the first reader.
+- [~] Pin `raw_names_survive_display_normalization`, `unknown_local_time_is_not_utc`, `unsupported_differs_from_absent_metadata` and `required_feature_fails_before_effects`. Implement typed precision/provenance and declared content-only versus faithful export policy.
+- [~] Pin bounded read-directory pagination, view-scoped node identity and stale-cookie errors. Test against APFS, then exFAT before proposing read API stability; do not require unimplemented rename/unlink to finish the first reader.
 - [ ] Synchronize DESIGN declarations only from real compiled code. Preserve no frontend types in core signatures and defer mounted lifetimes to p5.
 
 ## p5 — Mounted handle semantics
