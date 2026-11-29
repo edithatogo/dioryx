@@ -81,3 +81,23 @@ Reject inconsistent geometry and short directory streams. No writer code is
 changed or enabled. The runner checks that the temporary Cargo resolution
 changes only the fstool source identity and then builds with --locked --offline.
 No publication, upstream submission or production admission is implied.
+
+## Strict GPT controlled evaluation
+
+Track 001/p3. Upstream gptman =3.1.1, default features disabled, exact
+registry lock obtained from RED run 46261213846 (missing adapter; also
+corrected upstream protective MBR test helper signature). The strict wrapper
+uses the existing shared bounded cursor. Both upstream header and partition
+CRC validation, exact raw table equality, protective MBR, reciprocal LBAs,
+checked array geometry, unique partition GUIDs, nonoverlap and usable bounds
+are required. It preserves the entire 72-byte raw partition name field.
+Controlled scope: 512-byte sectors, revision 1, 128-byte entries, up to 4096
+entries, conventional primary and backup placement. No fallback, repair or
+device access. Initial locked structural tests, build and Clippy succeeded
+in run 46261767108 on `d756058e198d4a27135ea5bc7cac7183f07aa589`. Additional CRC-valid invalid-layout
+regressions and native original/mixed-partition oracle comparisons are
+required on the current head. Existing dependency policy must pass on the
+expanded isolated lock; source/unsafe review remains necessary for admission.
+No new production dependency or production GPT/profile acceptance.
+
+[Native GREEN 46261979744](https://github.com/edithatogo/dioryx/actions/runs/46261979744) on `2dc3eeb1bb4519c8d138bd95d071ea3a2a984caa`: four structural tests, Clippy, native raw APFS geometry (LBA 40, 524208 sectors), mixed GPT derivative SHA-256 `1b9a3761c77b43c9a2a5b15763693ec058d885469998a41df64de1266d475962` and both native decoded-file oracles matched. Wrong selections rejected and original/derivative hashes preserved. Candidate graph policy passed using root deny.toml; isolated lock SHA-256 `b43c290c6296d44691791768bc67b41d10c7a76c2faeddd64a35fa068b01ca6f`; review 7255789262 clean. This is controlled scope, no native admission. Reconcile receiving main after #23.
