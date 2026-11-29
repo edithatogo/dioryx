@@ -1,0 +1,32 @@
+name: Controlled overlay persistence candidate
+on:
+  push:
+    branches: [experiment/track005-redb-proof-20261129]
+    paths:
+      - 'tests/native/overlay-proof/**'
+      - '.github/workflows/overlay-proof.yml'
+permissions:
+  contents: read
+jobs:
+  proof:
+    if: github.repository == 'edithatogo/dioryx'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2.22.4
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Install pinned Rust
+        run: rustup toolchain install 1.100.0 --profile minimal
+      - name: Resolve isolated candidate lock for RED
+        working-directory: tests/native/overlay-proof
+        run: |
+          cargo generate-lockfile
+          echo 'BEGIN OVERLAY CANDIDATE LOCK'
+          cat Cargo.lock
+          echo 'END OVERLAY CANDIDATE LOCK'
+      - name: RED fault injection contract
+        run: cargo test --manifest-path tests/native/overlay-proof/Cargo.toml --locked --test persistence
