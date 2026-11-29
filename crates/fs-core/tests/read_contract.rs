@@ -2,15 +2,21 @@ use dioryx_semantics::RawName;
 use dioryx_vfs::{DirectoryEntry, DirectoryListing, FsError, NodeId, NodeKind, Result};
 
 fn dir(mount: u64, object: u128, generation: u64) -> NodeId {
-    NodeId { mount, object, generation }
+    NodeId {
+        mount,
+        object,
+        generation,
+    }
 }
 
 fn entries(directory: NodeId) -> Vec<DirectoryEntry> {
-    (0..3).map(|i| DirectoryEntry {
-        name: RawName::Bytes(vec![b'a' + i]),
-        id: dir(directory.mount, 100 + u128::from(i), directory.generation),
-        kind: NodeKind::File,
-    }).collect()
+    (0..3)
+        .map(|i| DirectoryEntry {
+            name: RawName::Bytes(vec![b'a' + i]),
+            id: dir(directory.mount, 100 + u128::from(i), directory.generation),
+            kind: NodeKind::File,
+        })
+        .collect()
 }
 
 #[test]
@@ -26,12 +32,15 @@ fn pagination_is_bounded_complete_and_preserves_raw_names() -> Result<()> {
     assert_eq!(last.next_cookie, None);
     assert!(matches!(listing.page(directory, None, 0), Err(FsError::Limit)));
     assert!(matches!(listing.page(directory, None, 4097), Err(FsError::Limit)));
-    assert!(matches!(DirectoryListing::new(directory, entries(directory), 2, 255), Err(FsError::Limit)));
+    assert!(matches!(
+        DirectoryListing::new(directory, entries(directory), 2, 255),
+        Err(FsError::Limit)
+    ));
     Ok(())
 }
 
 #[test]
-fn foreign_stale_and_forged_cookies_are_rejected() -> Result<()> {
+fn foreign_stale_and_out_of_range_cookies_are_rejected() -> Result<()> {
     let directory = dir(1, 8, 2);
     let a = DirectoryListing::new(directory, entries(directory), 3, 255)?;
     let b = DirectoryListing::new(directory, entries(directory), 3, 255)?;
