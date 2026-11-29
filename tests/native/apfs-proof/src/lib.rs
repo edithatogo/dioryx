@@ -89,3 +89,8 @@ impl fstool::block::BlockDevice for ReadOnlyFstoolDevice {
         Err(Self::denied().into())
     }
 }
+
+#[cfg(feature = "gpt-reader")]
+mod gpt;
+#[cfg(feature = "gpt-reader")]
+pub use gpt::{Partition, discover_gpt};

@@ -64,9 +64,11 @@ Files: `crates/container-core/src/lib.rs`, `crates/volume-core/src/lib.rs`,
 `crates/container-core/tests/backing_authority.rs`, `crates/volume-core/tests/native_partitions.rs`.
 Consumes p2 bounded reads; produces only the formats used by the next backend.
 
-- [ ] Admit genuine raw/GPT images first. Add `probe_and_failed_open_preserve_source`, invalid primary/backup GPT, overlapping/out-of-range partition and bounded MBR regressions. Select a qualified partition reader; native images accompany the first completed adapter.
+- [~] Admit genuine raw/GPT images first. Add `probe_and_failed_open_preserve_source`, invalid primary/backup GPT, overlapping/out-of-range partition and bounded MBR regressions. Select a qualified partition reader; native images accompany the first completed adapter.
 - [ ] Add `backing_path_requires_authorized_handle`, aliased/missing member and cycle tests. Resolver authority is explicit handles/ranges; no implicit paths, network requests or host-device scans.
 - [ ] Add UDIF only for the APFS DMG consumer with `spool_limit_precedes_write`, decompressor truncation and parent-budget tests. Use private bounded staging, not an invented random-access decoder; no sparseimage claim from native fixture provenance. Add parser fuzz entry points now.
+
+**Controlled GPT evidence (#24):** pinned gptman 3.1.1, no default features, isolated dependency graph only. [Native/structural/assurance run 46261979744](https://github.com/edithatogo/dioryx/actions/runs/46261979744) passed on `2dc3eeb1bb4519c8d138bd95d071ea3a2a984caa`: both header/array CRCs, no fallback, hybrid protective MBR rejection, valid-CRC overlapping/duplicate/out-of-range partitions, exact raw name bytes; native original GPT and mixed-volume discovery matched independent native geometry and both native file oracles. Reader uses shared bounded cursor. No general 4KiB GPT, MBR, hostile parser, fixture/backend or profile admission. Fresh receiving-tree checks and review after rebase required.
 
 ## p4 — Read metadata and capability projection
 
