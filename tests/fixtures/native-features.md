@@ -30,3 +30,25 @@ Both successful archives were downloaded, independently verified against archive
 - exFAT artifact 15285843736: 32768 bytes of `fragmented.bin`, SHA-256 `5653a0fe4088b21c2d630fde39b697b8b2462c6163d98e2b5ea7754ba55bd79d`; explicit FAT chain [14,16,18,20,22,24,26,28], stream flags 1, sectors 512 and clusters 4096. `fragmented-oracle.json` SHA-256 `e8597bbe7e2af6783a68711bf2aa9c78855a798bfb2aae2589825231ab9302c0`; `fragmented-layout.json` SHA-256 `aab4b27d1e242706c79ac21490eaa40d59b4c91cd67fec04811de33eb5cd6f0a`. Native readback/checker, independent allocation readback and source preservation passed.
 
 Actions retention expires 2026-12-28 23:39 UTC for both artifacts. Local scratch is not a durable private remote store. No fixture rights, durable-store, production reader, snapshot, or profile admission decision follows. The complete snapshot lane remains blocked; subsequent code must execute parser-level feature tests rather than promote these acquisition receipts.
+
+## Controlled extended reader execution
+
+The exact [RED run 46214912477](https://github.com/edithatogo/dioryx/actions/runs/46214912477)
+on `c99b42f8a2ba1d7491005fb055ecb8fe86e953a8` passed the baseline
+native comparisons but failed the extended compression request because the
+original binary lacked the feature mode.
+
+[GREEN 46215069104](https://github.com/edithatogo/dioryx/actions/runs/46215069104)
+on `162037de7c2d27bd11f738f1a7a44ce20c382f5b` passed both baseline native readers and the two actual extended
+feature comparisons on hosted Linux. APFS codec 8 decoded 110592 bytes with
+SHA-256 `cdb702a6337849dabe68cb8fec5cda16aac0d8d2b2051a153ab9cfcb589874f2`,
+permissions/mtime matched, and the upstream compressed-stream API rejected
+rather than returning an empty file. Patched fstool read all 32768 bytes of
+the independently established fragmented allocation, SHA-256
+`5653a0fe4088b21c2d630fde39b697b8b2462c6163d98e2b5ea7754ba55bd79d`.
+All original image hashes remained unchanged. The experiments use fixed
+controlled paths, output bounds, process memory/time limits and the exact
+pinned archives; they are not hostile-image protection or production feature
+admission. Snapshot acquisition remains EPERM, deeper directory traversal,
+multiple partitions, generalized metadata and malformed feature cases remain
+open. No production dependency or writer enabled.
