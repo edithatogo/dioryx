@@ -30,8 +30,14 @@ fn pagination_is_bounded_complete_and_preserves_raw_names() -> Result<()> {
     assert_eq!(last.entries.len(), 1);
     assert_eq!(last.entries[0].name, RawName::Bytes(vec![b'c']));
     assert_eq!(last.next_cookie, None);
-    assert!(matches!(listing.page(directory, None, 0), Err(FsError::Limit)));
-    assert!(matches!(listing.page(directory, None, 4097), Err(FsError::Limit)));
+    assert!(matches!(
+        listing.page(directory, None, 0),
+        Err(FsError::Limit)
+    ));
+    assert!(matches!(
+        listing.page(directory, None, 4097),
+        Err(FsError::Limit)
+    ));
     assert!(matches!(
         DirectoryListing::new(directory, entries(directory), 2, 255),
         Err(FsError::Limit)
@@ -46,10 +52,22 @@ fn foreign_stale_and_out_of_range_cookies_are_rejected() -> Result<()> {
     let b = DirectoryListing::new(directory, entries(directory), 3, 255)?;
     let cookie = a.page(directory, None, 1)?.next_cookie;
     assert!(cookie.is_some());
-    assert!(matches!(a.page(dir(1, 8, 3), cookie, 1), Err(FsError::StaleCookie)));
-    assert!(matches!(a.page(dir(1, 9, 2), cookie, 1), Err(FsError::StaleCookie)));
-    assert!(matches!(b.page(directory, cookie, 1), Err(FsError::StaleCookie)));
-    assert!(matches!(a.page(directory, Some(u64::MAX), 1), Err(FsError::StaleCookie)));
+    assert!(matches!(
+        a.page(dir(1, 8, 3), cookie, 1),
+        Err(FsError::StaleCookie)
+    ));
+    assert!(matches!(
+        a.page(dir(1, 9, 2), cookie, 1),
+        Err(FsError::StaleCookie)
+    ));
+    assert!(matches!(
+        b.page(directory, cookie, 1),
+        Err(FsError::StaleCookie)
+    ));
+    assert!(matches!(
+        a.page(directory, Some(u64::MAX), 1),
+        Err(FsError::StaleCookie)
+    ));
     Ok(())
 }
 
