@@ -25,10 +25,7 @@ impl ReadBudget {
     /// Charge attempted operations, including byte-budget denials. Bytes charged
     /// for an attempted transfer are not refunded on underlying I/O failure.
     pub fn charge(&self, bytes: u64) -> Result<()> {
-        let mut remaining = self
-            .remaining
-            .lock()
-            .map_err(|_| StorageError::Poisoned)?;
+        let mut remaining = self.remaining.lock().map_err(|_| StorageError::Poisoned)?;
         remaining.1 = remaining
             .1
             .checked_sub(1)
