@@ -80,5 +80,7 @@ jobs:
       - name: Compare native extended feature files
         run: |
           ulimit -v 2097152
-          python3 tests/native/apfs-proof/compare_features.py apfs-compressed "$RUNNER_TEMP/apfs-compressed.zip" tests/native/apfs-proof/target/debug/dioryx-apfs-proof
-          python3 tests/native/apfs-proof/compare_features.py exfat-fragmented "$RUNNER_TEMP/exfat-fragmented.zip" tests/native/apfs-proof/target/debug/dioryx-exfat-proof
+          status=0
+          python3 tests/native/apfs-proof/compare_features.py apfs-compressed "$RUNNER_TEMP/apfs-compressed.zip" tests/native/apfs-proof/target/debug/dioryx-apfs-proof || status=$?
+          python3 tests/native/apfs-proof/compare_features.py exfat-fragmented "$RUNNER_TEMP/exfat-fragmented.zip" tests/native/apfs-proof/target/debug/dioryx-exfat-proof || status=$?
+          exit "$status"
