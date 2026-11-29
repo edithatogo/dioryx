@@ -1,9 +1,10 @@
 name: Controlled filesystem reader experiments
 on:
   push:
-    branches: [experiment/track002-apfs-proof-20261129, experiment/track003-exfat-proof-20261129]
+    branches: [experiment/track002-apfs-proof-20261129, experiment/track003-exfat-proof-20261129, core/track001-shared-read-budget-20261129]
     paths:
       - 'tests/native/apfs-proof/**'
+      - 'crates/storage-io/**'
       - '.github/workflows/apfs-proof.yml'
   workflow_dispatch:
 permissions:
@@ -11,7 +12,7 @@ permissions:
   actions: read
 jobs:
   proof:
-    if: github.repository == 'edithatogo/dioryx' && (github.ref == 'refs/heads/experiment/track002-apfs-proof-20261129' || github.ref == 'refs/heads/experiment/track003-exfat-proof-20261129' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'))
+    if: github.repository == 'edithatogo/dioryx' && (github.ref == 'refs/heads/experiment/track002-apfs-proof-20261129' || github.ref == 'refs/heads/experiment/track003-exfat-proof-20261129' || github.ref == 'refs/heads/core/track001-shared-read-budget-20261129' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'))
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:

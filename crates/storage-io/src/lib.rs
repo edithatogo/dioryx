@@ -9,6 +9,9 @@ use std::sync::{Arc, Mutex};
 use std::time::SystemTime;
 use thiserror::Error;
 
+mod read_session;
+pub use read_session::{BoundedReader, ReadBudget, ReadView};
+
 #[derive(Debug, Error)]
 pub enum StorageError {
     #[error("I/O: {0}")]
