@@ -1,4 +1,7 @@
-use dioryx_storage::{BlockDevice, CapturedImage, Geometry, ReadBudget, ReadView, StorageCapabilities, StorageError, WritableBlockDevice};
+use dioryx_storage::{
+    BlockDevice, CapturedImage, Geometry, ReadBudget, ReadView, StorageCapabilities, StorageError,
+    WritableBlockDevice,
+};
 use std::io::{Read, Seek, SeekFrom};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -24,7 +27,8 @@ fn nested_work_draws_parent_budget() -> Result<(), Box<dyn std::error::Error>> {
 }
 
 #[test]
-fn operation_budget_is_shared_and_cannot_be_reset_by_new_cursor() -> Result<(), Box<dyn std::error::Error>> {
+fn operation_budget_is_shared_and_cannot_be_reset_by_new_cursor()
+-> Result<(), Box<dyn std::error::Error>> {
     let source = Arc::new(CapturedImage::new(Arc::from([0; 16]), 1, 16)?);
     let view = ReadView::new(source, ReadBudget::new(16, 2)?)?;
     let mut a = view.cursor()?;
