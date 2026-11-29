@@ -81,3 +81,21 @@ Reject inconsistent geometry and short directory streams. No writer code is
 changed or enabled. The runner checks that the temporary Cargo resolution
 changes only the fstool source identity and then builds with --locked --offline.
 No publication, upstream submission or production admission is implied.
+
+## Strict GPT controlled evaluation
+
+Track 001/p3. Upstream gptman =3.1.1, default features disabled, exact
+registry lock obtained from RED run 46261213846 (missing adapter; also
+corrected upstream protective MBR test helper signature). The strict wrapper
+uses the existing shared bounded cursor. Both upstream header and partition
+CRC validation, exact raw table equality, protective MBR, reciprocal LBAs,
+checked array geometry, unique partition GUIDs, nonoverlap and usable bounds
+are required. It preserves the entire 72-byte raw partition name field.
+Controlled scope: 512-byte sectors, revision 1, 128-byte entries, up to 4096
+entries, conventional primary and backup placement. No fallback, repair or
+device access. Initial locked structural tests, build and Clippy succeeded
+in run 46261767108 on `d756058e198d4a27135ea5bc7cac7183f07aa589`. Additional CRC-valid invalid-layout
+regressions and native original/mixed-partition oracle comparisons are
+required on the current head. Existing dependency policy must pass on the
+expanded isolated lock; source/unsafe review remains necessary for admission.
+No new production dependency or production GPT/profile acceptance.

@@ -64,3 +64,30 @@ fn hybrid_mbr_never_passes() -> Result<(), Box<dyn std::error::Error>> {
     assert!(discover_gpt(&mut Cursor::new(image), SECTOR * SECTORS, SECTOR).is_err());
     Ok(())
 }
+
+
+#[test]
+fn valid_crcs_do_not_waive_partition_semantics() -> Result<(), Box<dyn std::error::Error>> {
+    use gptman::GPTHeader;
+    use std::io::{Seek, SeekFrom};
+
+    for case in 0..3 {
+        let mut image = Cursor::new(table()?);
+        image.seek(SeekFrom::Start(SECTOR))?;
+        let mut primary = GPTHeader::read_from(&mut image)?;
+        let mut entries = primary.read_partitions(&mut image, SECTOR)?;
+        image.seek(SeekFrom::Start((SECTORS - 1) * SECTOR))?;
+        let mut backup = GPTHeader::read_from(&mut image)?;
+        match case {
+            0 => entries[1].starting_lba = 200,
+            1 => entries[1].unique_partition_guid = entries[0].unique_partition_guid,
+            _ => entries[1].ending_lba = SECTORS,
+        }
+        // Header writer recomputes both CRCs without the GPT::write_into
+        // semantic gate. This deliberately constructs invalid structural cases.
+        primary.write_into(&mut image, SECTOR, &entries)?;
+        backup.write_into(&mut image, SECTOR, &entries)?;
+        assert!(discover_gpt(&mut image, SECTOR * SECTORS, SECTOR).is_err());
+    }
+    Ok(())
+}

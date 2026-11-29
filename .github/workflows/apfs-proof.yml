@@ -15,7 +15,7 @@ permissions:
   actions: read
 jobs:
   proof:
-    if: github.repository == 'edithatogo/dioryx' && (github.ref == 'refs/heads/experiment/track002-apfs-proof-20261129' || github.ref == 'refs/heads/experiment/track003-exfat-proof-20261129' || github.ref == 'refs/heads/core/track001-shared-read-budget-20261129' || github.ref == 'refs/heads/fixture/track006-native-features-20261129' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'))
+    if: github.repository == 'edithatogo/dioryx' && (github.ref == 'refs/heads/experiment/track002-apfs-proof-20261129' || github.ref == 'refs/heads/experiment/track003-exfat-proof-20261129' || github.ref == 'refs/heads/core/track001-shared-read-budget-20261129' || github.ref == 'refs/heads/fixture/track006-native-features-20261129' || github.ref == 'refs/heads/experiment/track001-gpt-proof-20261129' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'))
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
@@ -102,8 +102,16 @@ jobs:
           ulimit -v 2097152
           python3 tests/native/apfs-proof/compare_multi_partition.py "$RUNNER_TEMP/apfs-compressed.zip" "$RUNNER_TEMP/exfat-fragmented.zip" tests/native/apfs-proof/target/debug/dioryx-apfs-proof tests/native/apfs-proof/target/debug/dioryx-exfat-proof
 
+      - name: Compare strict candidate with native partition discovery
+        if: github.ref == 'refs/heads/experiment/track001-gpt-proof-20261129'
+        run: |
+          cargo build --manifest-path tests/native/apfs-proof/Cargo.toml --locked --no-default-features --features gpt-reader
+          ulimit -v 2097152
+          python3 tests/native/apfs-proof/compare_gpt.py "$RUNNER_TEMP/apfs-compressed.zip" tests/native/apfs-proof/target/debug/dioryx-gpt-proof
+          python3 tests/native/apfs-proof/compare_multi_partition.py "$RUNNER_TEMP/apfs-compressed.zip" "$RUNNER_TEMP/exfat-fragmented.zip" tests/native/apfs-proof/target/debug/dioryx-apfs-proof tests/native/apfs-proof/target/debug/dioryx-exfat-proof tests/native/apfs-proof/target/debug/dioryx-gpt-proof
+
   candidate-assurance:
-    if: github.repository == 'edithatogo/dioryx' && github.ref == 'refs/heads/fixture/track006-native-features-20261129'
+    if: github.repository == 'edithatogo/dioryx' && (github.ref == 'refs/heads/fixture/track006-native-features-20261129' || github.ref == 'refs/heads/experiment/track001-gpt-proof-20261129')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:

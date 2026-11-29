@@ -38,7 +38,7 @@ def copy_range(source, destination, start, offset, length):
         length -= len(data)
 
 
-def run(apfs_path, exfat_path, apfs_binary, exfat_binary):
+def run(apfs_path, exfat_path, apfs_binary, exfat_binary, gpt_binary=None):
     pins = json.loads((ROOT / 'tests/fixtures/candidate-pins.json').read_text())['candidates']
     apfs_data, exfat_data = read_archive(apfs_path), read_archive(exfat_path)
     verify_candidate(apfs_data, pins['apfs-compressed'])
@@ -78,8 +78,11 @@ def run(apfs_path, exfat_path, apfs_binary, exfat_binary):
         before = digest(image)
         image.chmod(0o444)
         try:
-            # Independent OS partition discovery selects existing bounded slices.
-            # This is not a Dioryx GPT parser, and no first-partition fallback.
+            if gpt_binary is not None:
+                from compare_gpt import check
+                checked = check(gpt_binary, image, [(i, *part) for i, part in enumerate(observed, 1)])
+                observed = [part[1:] for part in checked]
+            # Native oracle checks the selected bounded slices; no first-partition fallback.
             apfs = execute(apfs_binary, 'feature-compressed', image,
                            [str(observed[0][0]*SECTOR), str(observed[0][1]*SECTOR)],
                            json.loads(apfs_zip.read('apfs-raw.cdr-compression.json')),
@@ -105,7 +108,8 @@ def run(apfs_path, exfat_path, apfs_binary, exfat_binary):
                 'source_archives': [hashlib.sha256(apfs_data).hexdigest(), hashlib.sha256(exfat_data).hexdigest()],
                 'partition_oracle': observed, 'sector_size': SECTOR,
                 'observations': [apfs, exfat], 'rejected_selections': denials, 'source_unchanged': True,
-                'discovery': 'native sfdisk JSON; not a production GPT parser'}
+                'discovery': ('strict candidate compared with native sfdisk JSON' if gpt_binary is not None
+                              else 'native sfdisk JSON; not a production GPT parser')}
 
 
 if __name__ == '__main__':
