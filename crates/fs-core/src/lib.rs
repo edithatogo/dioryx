@@ -4,6 +4,7 @@
 use dioryx_semantics::{RawName, Timestamp};
 use dioryx_storage::{BlockDevice, StorageError};
 use std::collections::{BTreeSet, HashSet};
+use std::sync::atomic::{AtomicU32, Ordering};
 use thiserror::Error;
 
 #[derive(Debug, Error)]
@@ -22,6 +23,8 @@ pub enum FsError {
     Cycle,
     #[error("traversal enter/leave order is inconsistent")]
     TraversalOrder,
+    #[error("stale or invalid directory cookie")]
+    StaleCookie,
     #[error(transparent)]
     Storage(#[from] StorageError),
     #[error(transparent)]
@@ -171,6 +174,90 @@ pub struct DirectoryEntry {
 pub struct DirectoryPage {
     pub entries: Vec<DirectoryEntry>,
     pub next_cookie: Option<u64>,
+}
+
+static NEXT_LISTING: AtomicU32 = AtomicU32::new(1);
+
+/// Bounded pagination of an already materialized, immutable directory listing.
+/// Ponytail: retain the small parsed listing; larger directories need a
+/// streaming backend, not an unbounded vector or a second cache.
+/// The backend must bound parser allocations and check the live view generation
+/// before supplying the current directory identity on each page request.
+pub struct DirectoryListing {
+    directory: NodeId,
+    entries: Vec<DirectoryEntry>,
+    listing: u32,
+}
+
+impl DirectoryListing {
+    pub fn new(
+        directory: NodeId,
+        entries: Vec<DirectoryEntry>,
+        max_entries: usize,
+        max_name_units: usize,
+    ) -> Result<Self> {
+        if max_entries == 0
+            || entries.len() > max_entries.min(65_536)
+            || !(1..=4096).contains(&max_name_units)
+        {
+            return Err(FsError::Limit);
+        }
+        let mut names = HashSet::with_capacity(entries.len());
+        for entry in &entries {
+            if entry.id.mount != directory.mount || entry.id.generation != directory.generation {
+                return Err(FsError::StaleCookie);
+            }
+            entry.name.validate(max_name_units)?;
+            if !names.insert(&entry.name) {
+                return Err(FsError::Corrupt("duplicate raw directory name"));
+            }
+        }
+        drop(names);
+        let listing = NEXT_LISTING
+            .try_update(Ordering::Relaxed, Ordering::Relaxed, |id| id.checked_add(1))
+            .map_err(|_| FsError::Limit)?;
+        Ok(Self {
+            directory,
+            entries,
+            listing,
+        })
+    }
+
+    /// Process-local opaque cookies bind a listing and offset, not persistent
+    /// credentials. Reject old/foreign directory views and invalid offsets.
+    /// Never use a cookie to establish read authority.
+    pub fn page(
+        &self,
+        current: NodeId,
+        cookie: Option<u64>,
+        limit: usize,
+    ) -> Result<DirectoryPage> {
+        if current != self.directory {
+            return Err(FsError::StaleCookie);
+        }
+        if !(1..=4096).contains(&limit) {
+            return Err(FsError::Limit);
+        }
+        let start = if let Some(cookie) = cookie {
+            if cookie >> 32 != u64::from(self.listing) {
+                return Err(FsError::StaleCookie);
+            }
+            let offset =
+                usize::try_from(cookie & u64::from(u32::MAX)).map_err(|_| FsError::StaleCookie)?;
+            if offset == 0 || offset >= self.entries.len() {
+                return Err(FsError::StaleCookie);
+            }
+            offset
+        } else {
+            0
+        };
+        let end = (start + limit).min(self.entries.len());
+        Ok(DirectoryPage {
+            entries: self.entries[start..end].to_vec(),
+            next_cookie: (end < self.entries.len())
+                .then_some((u64::from(self.listing) << 32) | end as u64),
+        })
+    }
 }
 
 /// A symlink target may contain separators and parent components. It must never

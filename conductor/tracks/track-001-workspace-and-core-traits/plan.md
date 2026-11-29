@@ -76,8 +76,8 @@ Files: `crates/semantics-core/src/lib.rs`, `crates/fs-core/src/lib.rs`,
 `crates/semantics-core/tests/projection_fidelity.rs`, `crates/fs-core/tests/read_contract.rs`.
 Produces read/list/stat/name/metadata semantics, not the complete mounted mutation API.
 
-- [ ] Pin `raw_names_survive_display_normalization`, `unknown_local_time_is_not_utc`, `unsupported_differs_from_absent_metadata` and `required_feature_fails_before_effects`. Implement typed precision/provenance and declared content-only versus faithful export policy.
-- [ ] Pin bounded read-directory pagination, view-scoped node identity and stale-cookie errors. Test against APFS, then exFAT before proposing read API stability; do not require unimplemented rename/unlink to finish the first reader.
+- [~] Pin `raw_names_survive_display_normalization`, `unknown_local_time_is_not_utc`, `unsupported_differs_from_absent_metadata` and `required_feature_fails_before_effects`. Implement typed precision/provenance and declared content-only versus faithful export policy.
+- [~] Pin bounded read-directory pagination, view-scoped node identity and stale-cookie errors. Test against APFS, then exFAT before proposing read API stability; do not require unimplemented rename/unlink to finish the first reader.
 - [ ] Synchronize DESIGN declarations only from real compiled code. Preserve no frontend types in core signatures and defer mounted lifetimes to p5.
 
 ## p5 — Mounted handle semantics

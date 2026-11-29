@@ -21,12 +21,8 @@ jobs:
           persist-credentials: false
       - name: Install pinned Rust
         run: rustup toolchain install 1.100.0 --profile minimal
-      - name: Resolve isolated candidate lock for RED
-        working-directory: tests/native/overlay-proof
+      - name: Test actual store and fault seam with exact locked graph
         run: |
-          cargo generate-lockfile
-          echo 'BEGIN OVERLAY CANDIDATE LOCK'
-          cat Cargo.lock
-          echo 'END OVERLAY CANDIDATE LOCK'
-      - name: RED fault injection contract
-        run: cargo test --manifest-path tests/native/overlay-proof/Cargo.toml --locked --test persistence
+          cargo test --manifest-path tests/native/overlay-proof/Cargo.toml --locked
+          cargo clippy --manifest-path tests/native/overlay-proof/Cargo.toml --locked --all-targets -- -D warnings
+          cargo tree --manifest-path tests/native/overlay-proof/Cargo.toml --locked
