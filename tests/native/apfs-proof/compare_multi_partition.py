@@ -87,13 +87,24 @@ def run(apfs_path, exfat_path, apfs_binary, exfat_binary):
             exfat = execute(exfat_binary, 'feature-fragmented', image,
                             [str(observed[1][0]*SECTOR), str(observed[1][1]*SECTOR)],
                             json.loads(exfat_zip.read('fragmented-oracle.json')), 'exfat-fragmented')
+            denials = []
+            for binary, mode, start, length, label in (
+                (apfs_binary, 'feature-compressed', observed[1][0]*SECTOR, observed[1][1]*SECTOR, 'APFS wrong partition'),
+                (exfat_binary, 'feature-fragmented', observed[0][0]*SECTOR, observed[0][1]*SECTOR, 'exFAT wrong partition'),
+                (exfat_binary, 'feature-fragmented', image.stat().st_size, SECTOR, 'out of bounds'),
+            ):
+                denied = subprocess.run([str(binary.resolve()), mode, str(image), str(start), str(length)],
+                                        capture_output=True, text=True, timeout=60)
+                if denied.returncode != 1 or denied.stdout:
+                    raise ValueError(f'{label}: expected clean failure')
+                denials.append({'case': label, 'diagnostic': denied.stderr[:1024].strip()})
         finally:
             if digest(image) != before:
                 raise ValueError('Multi-partition derivative changed during reader execution')
         return {'status': 'controlled_experiment_only', 'derivative_sha256': before,
                 'source_archives': [hashlib.sha256(apfs_data).hexdigest(), hashlib.sha256(exfat_data).hexdigest()],
                 'partition_oracle': observed, 'sector_size': SECTOR,
-                'observations': [apfs, exfat], 'source_unchanged': True,
+                'observations': [apfs, exfat], 'rejected_selections': denials, 'source_unchanged': True,
                 'discovery': 'native sfdisk JSON; not a production GPT parser'}
 
 

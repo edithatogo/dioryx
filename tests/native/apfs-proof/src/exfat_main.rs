@@ -1,21 +1,27 @@
 #![forbid(unsafe_code)]
 use dioryx_apfs_proof::{ReadOnlyFstoolDevice, hex};
-use dioryx_storage::FileDevice;
+use dioryx_storage::{BlockDevice, FileDevice};
+use dioryx_volumes::SliceDevice;
 use fstool::fs::{EntryKind, exfat::Exfat};
 use std::io::{self, Read};
 use std::sync::Arc;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args: Vec<String> = std::env::args().collect();
-    if args.len() != 3 || !matches!(args[1].as_str(), "read-only" | "feature-fragmented") {
+    if !matches!(args.len(), 3 | 5) || !matches!(args[1].as_str(), "read-only" | "feature-fragmented") {
         return Err(io::Error::new(
             io::ErrorKind::InvalidInput,
             "controlled read-only exFAT fixture only",
         )
         .into());
     }
-    let source = Arc::new(FileDevice::open(&args[2], 512)?);
-    let mut device = ReadOnlyFstoolDevice::new(source, 256 * 1024 * 1024, 100_000)?;
+    let source: Arc<dyn BlockDevice> = Arc::new(FileDevice::open(&args[2], 512)?);
+    let selected: Arc<dyn BlockDevice> = if args.len() == 5 {
+        Arc::new(SliceDevice::new(source, args[3].parse()?, args[4].parse()?)?)
+    } else {
+        source
+    };
+    let mut device = ReadOnlyFstoolDevice::new(selected, 256 * 1024 * 1024, 100_000)?;
     let volume = Exfat::open(&mut device).map_err(|err| io::Error::other(format!("open: {err}")))?;
     if args[1] == "feature-fragmented" {
         let entries = volume.list_path(&mut device, "/")?;
