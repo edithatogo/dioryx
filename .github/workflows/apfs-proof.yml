@@ -1,7 +1,7 @@
 name: Controlled filesystem reader experiments
 on:
   push:
-    branches: [experiment/track002-apfs-proof-20261129, experiment/track003-exfat-proof-20261129]
+    branches: [experiment/track002-apfs-proof-20261129, experiment/track003-exfat-proof-20261129, fixture/track006-native-features-20261129]
     paths:
       - 'tests/native/apfs-proof/**'
       - '.github/workflows/apfs-proof.yml'
@@ -11,7 +11,7 @@ permissions:
   actions: read
 jobs:
   proof:
-    if: github.repository == 'edithatogo/dioryx' && (github.ref == 'refs/heads/experiment/track002-apfs-proof-20261129' || github.ref == 'refs/heads/experiment/track003-exfat-proof-20261129' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'))
+    if: github.repository == 'edithatogo/dioryx' && (github.ref == 'refs/heads/experiment/track002-apfs-proof-20261129' || github.ref == 'refs/heads/experiment/track003-exfat-proof-20261129' || github.ref == 'refs/heads/fixture/track006-native-features-20261129' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'))
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
@@ -70,8 +70,15 @@ jobs:
         run: |
           gh api repos/edithatogo/dioryx/actions/artifacts/15240991891/zip > "$RUNNER_TEMP/apfs-candidate.zip"
           gh api repos/edithatogo/dioryx/actions/artifacts/15241215522/zip > "$RUNNER_TEMP/exfat-candidate.zip"
+          gh api repos/edithatogo/dioryx/actions/artifacts/15286053005/zip > "$RUNNER_TEMP/apfs-compressed.zip"
+          gh api repos/edithatogo/dioryx/actions/artifacts/15285843736/zip > "$RUNNER_TEMP/exfat-fragmented.zip"
       - name: Execute controlled native comparisons
         run: |
           ulimit -v 2097152
           python3 tests/native/apfs-proof/compare.py "$RUNNER_TEMP/apfs-candidate.zip" tests/native/apfs-proof/target/debug/dioryx-apfs-proof
           python3 tests/native/apfs-proof/compare.py "$RUNNER_TEMP/exfat-candidate.zip" tests/native/apfs-proof/target/debug/dioryx-exfat-proof --kind exfat
+      - name: Compare native extended feature files
+        run: |
+          ulimit -v 2097152
+          python3 tests/native/apfs-proof/compare_features.py apfs-compressed "$RUNNER_TEMP/apfs-compressed.zip" tests/native/apfs-proof/target/debug/dioryx-apfs-proof
+          python3 tests/native/apfs-proof/compare_features.py exfat-fragmented "$RUNNER_TEMP/exfat-fragmented.zip" tests/native/apfs-proof/target/debug/dioryx-exfat-proof
