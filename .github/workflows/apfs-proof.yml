@@ -1,10 +1,13 @@
 name: Controlled filesystem reader experiments
 on:
   push:
-    branches: [experiment/track002-apfs-proof-20261129, experiment/track003-exfat-proof-20261129, core/track001-shared-read-budget-20261129]
+    branches: [experiment/track002-apfs-proof-20261129, experiment/track003-exfat-proof-20261129, core/track001-shared-read-budget-20261129, fixture/track006-native-features-20261129]
     paths:
       - 'tests/native/apfs-proof/**'
       - 'crates/storage-io/**'
+      - 'tests/fixtures/candidate-pins.json'
+      - 'tests/fixtures/generate-native.sh'
+      - 'tests/conformance/native_features.py'
       - '.github/workflows/apfs-proof.yml'
   workflow_dispatch:
 permissions:
@@ -12,7 +15,7 @@ permissions:
   actions: read
 jobs:
   proof:
-    if: github.repository == 'edithatogo/dioryx' && (github.ref == 'refs/heads/experiment/track002-apfs-proof-20261129' || github.ref == 'refs/heads/experiment/track003-exfat-proof-20261129' || github.ref == 'refs/heads/core/track001-shared-read-budget-20261129' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'))
+    if: github.repository == 'edithatogo/dioryx' && (github.ref == 'refs/heads/experiment/track002-apfs-proof-20261129' || github.ref == 'refs/heads/experiment/track003-exfat-proof-20261129' || github.ref == 'refs/heads/core/track001-shared-read-budget-20261129' || github.ref == 'refs/heads/fixture/track006-native-features-20261129' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'))
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
@@ -71,8 +74,64 @@ jobs:
         run: |
           gh api repos/edithatogo/dioryx/actions/artifacts/15240991891/zip > "$RUNNER_TEMP/apfs-candidate.zip"
           gh api repos/edithatogo/dioryx/actions/artifacts/15241215522/zip > "$RUNNER_TEMP/exfat-candidate.zip"
+          gh api repos/edithatogo/dioryx/actions/artifacts/15286053005/zip > "$RUNNER_TEMP/apfs-compressed.zip"
+          gh api repos/edithatogo/dioryx/actions/artifacts/15285843736/zip > "$RUNNER_TEMP/exfat-fragmented.zip"
       - name: Execute controlled native comparisons
         run: |
           ulimit -v 2097152
           python3 tests/native/apfs-proof/compare.py "$RUNNER_TEMP/apfs-candidate.zip" tests/native/apfs-proof/target/debug/dioryx-apfs-proof
           python3 tests/native/apfs-proof/compare.py "$RUNNER_TEMP/exfat-candidate.zip" tests/native/apfs-proof/target/debug/dioryx-exfat-proof --kind exfat
+      - name: Compare native extended feature files
+        run: |
+          ulimit -v 2097152
+          status=0
+          python3 tests/native/apfs-proof/compare_features.py apfs-compressed "$RUNNER_TEMP/apfs-compressed.zip" tests/native/apfs-proof/target/debug/dioryx-apfs-proof || status=$?
+          python3 tests/native/apfs-proof/compare_features.py exfat-fragmented "$RUNNER_TEMP/exfat-fragmented.zip" tests/native/apfs-proof/target/debug/dioryx-exfat-proof || status=$?
+          exit "$status"
+
+      - name: Prepare native partition tools
+        run: |
+          if ! command -v sgdisk || ! command -v sfdisk; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends gdisk fdisk
+          fi
+          sgdisk --version
+          sfdisk --version
+      - name: Compare native multi-partition derivative
+        run: |
+          ulimit -v 2097152
+          python3 tests/native/apfs-proof/compare_multi_partition.py "$RUNNER_TEMP/apfs-compressed.zip" "$RUNNER_TEMP/exfat-fragmented.zip" tests/native/apfs-proof/target/debug/dioryx-apfs-proof tests/native/apfs-proof/target/debug/dioryx-exfat-proof
+
+  candidate-assurance:
+    if: github.repository == 'edithatogo/dioryx' && github.ref == 'refs/heads/fixture/track006-native-features-20261129'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2.22.4
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Install existing assurance tool and pinned Rust
+        run: |
+          rustup toolchain install 1.100.0 --profile minimal
+          cargo +1.100.0 install --locked cargo-deny --version 0.18.9
+      - name: Inspect resolved candidate dependency graph
+        run: |
+          cargo metadata --manifest-path tests/native/apfs-proof/Cargo.toml --locked --all-features --format-version 1 > "$RUNNER_TEMP/reader-metadata.json"
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          data = json.loads((Path(os.environ["RUNNER_TEMP"]) / "reader-metadata.json").read_text())
+          active = {n["id"]: n["features"] for n in data["resolve"]["nodes"]}
+          for p in sorted(data["packages"], key=lambda p: (p["name"], p["version"])):
+              if p["id"] in active:
+                  print(json.dumps({k: p[k] for k in ("name", "version", "source", "license", "repository", "rust_version")} | {"features": active[p["id"]]}, sort_keys=True))
+          PY
+          sha256sum tests/native/apfs-proof/Cargo.lock
+      - name: Check original locked registry graph using unchanged root policy
+        run: |
+          test -f "$GITHUB_WORKSPACE/deny.toml"
+          sha256sum "$GITHUB_WORKSPACE/deny.toml"
+          cargo +1.100.0 deny --manifest-path tests/native/apfs-proof/Cargo.toml --locked --all-features check --config "$GITHUB_WORKSPACE/deny.toml"
