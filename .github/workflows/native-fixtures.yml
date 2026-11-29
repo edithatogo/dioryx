@@ -23,9 +23,6 @@ jobs:
           - os: macos-latest
             kind: apfs
             profile: compressed
-          - os: macos-latest
-            kind: apfs
-            profile: snapshot
           - os: ubuntu-latest
             kind: exfat
             profile: fragmented

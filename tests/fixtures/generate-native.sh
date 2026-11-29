@@ -3,9 +3,9 @@
 set -euo pipefail
 kind=$1
 profile=${2:-baseline}
-case "$kind:$profile" in apfs:baseline|apfs:expanded|apfs:compressed|apfs:snapshot|exfat:baseline|exfat:expanded|exfat:fragmented) ;; *) exit 2 ;; esac
+case "$kind:$profile" in apfs:baseline|apfs:expanded|apfs:compressed|exfat:baseline|exfat:expanded|exfat:fragmented) ;; *) exit 2 ;; esac
 payload_profile="$profile"
-case "$profile" in compressed|snapshot|fragmented) payload_profile=expanded ;; esac
+case "$profile" in compressed|fragmented) payload_profile=expanded ;; esac
 test "${GITHUB_ACTIONS:-}" = true
 test "${RUNNER_ENVIRONMENT:-}" = github-hosted
 case "$kind:$(uname -s)" in apfs:Darwin|exfat:Linux) ;; *) exit 2 ;; esac
@@ -15,15 +15,8 @@ work=$(mktemp -d "$RUNNER_TEMP/dioryx-fixture.XXXXXX")
 mp="$work/mount"
 mkdir "$mp"
 attached=0
-snapshot_attached=0
-snapshot_mp="$work/snapshot"
-mkdir "$snapshot_mp"
 run() { printf '%q ' "$@" >> "$out/commands.log"; printf '\n' >> "$out/commands.log"; printf '%q ' "$@" >&2; printf '\n' >&2; "$@"; }
 detach() {
-    if [ "$snapshot_attached" = 1 ]; then
-        run sudo umount "$snapshot_mp"
-        snapshot_attached=0
-    fi
     if [ "$kind" = apfs ]; then run hdiutil detach "$mp"; else run sudo umount "$mp"; fi
     attached=0
 }
@@ -66,11 +59,6 @@ if [ "$kind" = apfs ]; then
         run python3 tests/conformance/native_features.py compression-input "$work/compress-source"
         run ditto --hfsCompression "$work/compress-source" "$mp/features/compressed.bin"
         run python3 tests/conformance/native_features.py compression-observe "$mp" > "$out/create-compression.json"
-    elif [ "$profile" = snapshot ]; then
-        run python3 tests/conformance/native_features.py snapshot-before "$mp"
-        run sudo "$(command -v python3)" tests/conformance/native_features.py snapshot-create "$mp"
-        run diskutil apfs listSnapshots -plist "$mp" > "$out/create-snapshots.plist"
-        run python3 tests/conformance/native_features.py snapshot-after "$mp"
     fi
     detach
     before=$(hashfile "$master")
@@ -96,12 +84,6 @@ if [ "$kind" = apfs ]; then
         observe "$name"
         if [ "$profile" = compressed ]; then
             run python3 tests/conformance/native_features.py compression-observe "$mp" > "$out/$name-compression.json"
-        elif [ "$profile" = snapshot ]; then
-            run diskutil apfs listSnapshots -plist "$mp" > "$out/$name-snapshots.plist"
-            run python3 tests/conformance/native_features.py snapshot-observe-after "$mp" > "$out/$name-live.json"
-            run sudo mount_apfs -o rdonly -s dioryx-before "$mp" "$snapshot_mp"
-            snapshot_attached=1
-            run python3 tests/conformance/native_features.py snapshot-observe-before "$snapshot_mp" > "$out/$name-snapshot.json"
         fi
         detach
         assert_unchanged "$copy" "$original"

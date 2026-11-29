@@ -1,24 +1,21 @@
 # Native feature candidates (Track 006/p1)
 
-Independent hosted lanes for compressed and snapshot-bearing APFS, and an actual
-fragmented exFAT file. Reuse the existing disposable-image generator and
+Independent hosted lanes for compressed APFS and an actual fragmented exFAT
+file. Snapshot acquisition remains a separate, explicitly blocked experiment. Reuse the existing disposable-image generator and
 baseline expanded oracle. Compression requires native UF_COMPRESSED, hidden
 decmpfs header and decoded file equality, not just success of ditto.
-Snapshot creation targets only the verified new disposable hdiutil mount; the
-known live content changes after creation, and a separately mounted read-only
-snapshot must supply the earlier content. Every retained master/copy is hashed
+The held snapshot experiment must target a verified disposable hdiutil mount,
+with independently observed earlier versus live content. It did not succeed. Every retained master/copy is hashed
 before and after native checking. The Linux fixture interleaves fsynced writes
 with blocker files; both native file readback and a bounded independent
 root-file allocation check must demonstrate a noncontiguous FAT chain and
 matching content. No claim follows if a native job fails.
 
 The narrow raw allocation check is an oracle for one generated regular image,
-not an alternate exFAT backend. All image and snapshot work is confined to
-GitHub-hosted scratch fixtures. No user devices, public binary publication,
+not an alternate exFAT backend. All integrated acquisition work is confined to GitHub-hosted scratch fixtures. No user devices, public binary publication,
 filesystem engine admission, or native feature qualification. Original masters
 remain private candidate artifacts, and exact pins/rights/acceptance follow
-successful acquisition. Multiple GPT partitions and parser-level support for
-these features remain later gates.
+successful acquisition. Controlled reader and two-partition derivative results are recorded below; production admission remains a later gate.
 
 ## Acquisition receipt — 2026-11-29
 
@@ -52,3 +49,9 @@ pinned archives; they are not hostile-image protection or production feature
 admission. Snapshot acquisition remains EPERM, deeper directory traversal,
 multiple partitions, generalized metadata and malformed feature cases remain
 open. No production dependency or writer enabled.
+
+## Scoped integration — snapshot remains blocked
+
+To integrate the successful compression and fragmentation increment without treating the failed snapshot gate as a pass, the original full experimental tree is retained at [a2282d6](https://github.com/edithatogo/dioryx/tree/a2282d6f69dcdf6688a6450a74ea1ed73a98af23) on `fixture/track006-snapshot-held-20261129`. Its failed macOS snapshot receipt above remains binding. The unqualified snapshot creation/mount implementation is excluded from this receiving increment; the generator rejects that profile rather than silently claiming success. Do not run the held experiment on an unapproved host or infer snapshot support from the live-tree reader. Track 006/p1 and all qualification profiles remain unaccepted.
+
+[Controlled native proof 46216277427](https://github.com/edithatogo/dioryx/actions/runs/46216277427) at `a2282d6f69dcdf6688a6450a74ea1ed73a98af23` passed the compressed APFS and fragmented exFAT oracle checks using the shared cursor, malformed short/cyclic FAT chain rejection, native-verified two-partition derivative reads (APFS LBA 2048/524208 sectors, exFAT LBA 528384/262144 sectors, 512-byte sectors), wrong/out-of-bounds partition rejection and unchanged source hashes. General Dioryx GPT discovery is not established. Exact isolated original registry graph assurance passed at the same head against the unchanged root policy; fstool patch provenance is separate. Final receiving G, review and the now-scoped native acquisition/consumer checks must pass on the new tree. New generated artifacts are candidates only; existing independent pins must not be replaced by regenerated ones.

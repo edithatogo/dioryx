@@ -8,9 +8,6 @@ import struct
 import sys
 from pathlib import Path
 
-SNAPSHOT = b'dioryx-before'
-BEFORE = b'before snapshot\n'
-AFTER = b'after snapshot\n'
 COMPRESSED = b'Dioryx compression fixture\n' * 4096
 FRAGMENTS = tuple(bytes([i + 1]) * 4096 for i in range(8))
 FRAGMENTED = b''.join(FRAGMENTS)
@@ -150,23 +147,6 @@ def fragmented_layout(image):
         return found[0]
 
 
-def snapshot_create(mount):
-    if sys.platform != 'darwin' or not os.path.ismount(mount):
-        raise ValueError('A native disposable APFS mount is required')
-    observe_file(mount / 'features/state.txt', BEFORE)
-    libc = ctypes.CDLL(None, use_errno=True)
-    fn = libc.fs_snapshot_create
-    fn.argtypes = [ctypes.c_int, ctypes.c_char_p, ctypes.c_uint32]
-    fn.restype = ctypes.c_int
-    fd = os.open(mount, os.O_RDONLY | os.O_DIRECTORY)
-    try:
-        if fn(fd, SNAPSHOT, 0) != 0:
-            code = ctypes.get_errno()
-            raise OSError(code, os.strerror(code))
-    finally:
-        os.close(fd)
-
-
 def compression_observe(mount):
     path = mount / 'features/compressed.bin'
     result = observe_file(path, COMPRESSED)
@@ -200,16 +180,6 @@ if __name__ == '__main__':
         print(json.dumps(fragmented_layout(path), indent=2))
     elif action == 'fragment-observe':
         print(json.dumps(observe_file(path / 'fragmented.bin', FRAGMENTED), indent=2))
-    elif action == 'snapshot-before':
-        (path / 'features').mkdir()
-        (path / 'features/state.txt').write_bytes(BEFORE)
-    elif action == 'snapshot-create':
-        snapshot_create(path)
-    elif action == 'snapshot-after':
-        (path / 'features/state.txt').write_bytes(AFTER)
-    elif action in ('snapshot-observe-before', 'snapshot-observe-after'):
-        print(json.dumps(observe_file(path / 'features/state.txt',
-                                     BEFORE if action.endswith('before') else AFTER), indent=2))
     elif action == 'compression-input':
         with path.open('xb') as stream:
             stream.write(COMPRESSED)
