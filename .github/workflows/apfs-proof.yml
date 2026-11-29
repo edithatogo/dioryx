@@ -1,9 +1,10 @@
 name: Controlled filesystem reader experiments
 on:
   push:
-    branches: [experiment/track002-apfs-proof-20261129, experiment/track003-exfat-proof-20261129, fixture/track006-native-features-20261129]
+    branches: [experiment/track002-apfs-proof-20261129, experiment/track003-exfat-proof-20261129, core/track001-shared-read-budget-20261129, fixture/track006-native-features-20261129]
     paths:
       - 'tests/native/apfs-proof/**'
+      - 'crates/storage-io/**'
       - '.github/workflows/apfs-proof.yml'
   workflow_dispatch:
 permissions:
@@ -11,7 +12,7 @@ permissions:
   actions: read
 jobs:
   proof:
-    if: github.repository == 'edithatogo/dioryx' && (github.ref == 'refs/heads/experiment/track002-apfs-proof-20261129' || github.ref == 'refs/heads/experiment/track003-exfat-proof-20261129' || github.ref == 'refs/heads/fixture/track006-native-features-20261129' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'))
+    if: github.repository == 'edithatogo/dioryx' && (github.ref == 'refs/heads/experiment/track002-apfs-proof-20261129' || github.ref == 'refs/heads/experiment/track003-exfat-proof-20261129' || github.ref == 'refs/heads/core/track001-shared-read-budget-20261129' || github.ref == 'refs/heads/fixture/track006-native-features-20261129' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'))
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
@@ -85,6 +86,19 @@ jobs:
           python3 tests/native/apfs-proof/compare_features.py exfat-fragmented "$RUNNER_TEMP/exfat-fragmented.zip" tests/native/apfs-proof/target/debug/dioryx-exfat-proof || status=$?
           exit "$status"
 
+      - name: Prepare native partition tools
+        run: |
+          if ! command -v sgdisk || ! command -v sfdisk; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends gdisk fdisk
+          fi
+          sgdisk --version
+          sfdisk --version
+      - name: Compare native multi-partition derivative
+        run: |
+          ulimit -v 2097152
+          python3 tests/native/apfs-proof/compare_multi_partition.py "$RUNNER_TEMP/apfs-compressed.zip" "$RUNNER_TEMP/exfat-fragmented.zip" tests/native/apfs-proof/target/debug/dioryx-apfs-proof tests/native/apfs-proof/target/debug/dioryx-exfat-proof
+
   candidate-assurance:
     if: github.repository == 'edithatogo/dioryx' && github.ref == 'refs/heads/fixture/track006-native-features-20261129'
     runs-on: ubuntu-latest
@@ -114,4 +128,7 @@ jobs:
           PY
           sha256sum tests/native/apfs-proof/Cargo.lock
       - name: Check original locked registry graph using unchanged root policy
-        run: cargo +1.100.0 deny --manifest-path tests/native/apfs-proof/Cargo.toml --locked --all-features check --config deny.toml
+        run: |
+          test -f "$GITHUB_WORKSPACE/deny.toml"
+          sha256sum "$GITHUB_WORKSPACE/deny.toml"
+          cargo +1.100.0 deny --manifest-path tests/native/apfs-proof/Cargo.toml --locked --all-features check --config "$GITHUB_WORKSPACE/deny.toml"

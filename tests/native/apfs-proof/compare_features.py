@@ -3,13 +3,14 @@ import hashlib
 import io
 import json
 import shutil
+import struct
 import subprocess
 import sys
 import tempfile
 import zipfile
 from pathlib import Path
 
-from compare import ROOT, digest
+from compare import ROOT, digest, reject_variant
 from candidate_archive import read_archive, verify_candidate
 
 
@@ -76,6 +77,29 @@ def run(kind, archive_path, binary):
                                              str(image), *tail], capture_output=True, text=True, timeout=60)
                     if denied.returncode != 1 or denied.stdout or 'compressed streaming unsupported' not in denied.stderr:
                         raise ValueError('compressed streaming did not produce the expected explicit rejection')
+                else:
+                    # Mutate only disposable native-derived copies; retain the
+                    # independent known allocation and require an actual error.
+                    with image.open('rb') as stream:
+                        boot = stream.read(512)
+                        fat_offset = struct.unpack_from('<I', boot, 80)[0] * 512
+                        for first, second in zip(chain, chain[1:]):
+                            stream.seek(fat_offset + first * 4)
+                            if struct.unpack('<I', stream.read(4))[0] != second:
+                                raise ValueError('FAT allocation disagrees with pinned layout')
+                    args = [str(binary.resolve()), 'feature-fragmented', str(image)]
+
+                    def link(cluster, value):
+                        def change(stream):
+                            stream.seek(fat_offset + cluster * 4)
+                            stream.write(struct.pack('<I', value))
+                        return change
+
+                    rejections = [
+                        reject_variant(args, image, 'fragment-short-chain', link(chain[0], 0xffffffff)),
+                        reject_variant(args, image, 'fragment-cycle-chain', link(chain[1], chain[0])),
+                    ]
+                    observation['malformed_chain_rejections'] = rejections
             finally:
                 if digest(image) != expected:
                     raise ValueError('extended source changed')
