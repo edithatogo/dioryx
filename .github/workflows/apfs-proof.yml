@@ -5,6 +5,9 @@ on:
     paths:
       - 'tests/native/apfs-proof/**'
       - 'crates/storage-io/**'
+      - 'tests/fixtures/candidate-pins.json'
+      - 'tests/fixtures/generate-native.sh'
+      - 'tests/conformance/native_features.py'
       - '.github/workflows/apfs-proof.yml'
   workflow_dispatch:
 permissions:
