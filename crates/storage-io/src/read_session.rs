@@ -60,7 +60,7 @@ impl ReadView {
             return Err(StorageError::ReadOnly);
         }
         let id = NEXT_VIEW_ID
-            .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |id| id.checked_add(1))
+            .try_update(Ordering::Relaxed, Ordering::Relaxed, |id| id.checked_add(1))
             .map_err(|_| StorageError::ResourceLimit)?;
         Ok(Self {
             len: source.geometry().len(),
