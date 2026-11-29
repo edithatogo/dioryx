@@ -26,3 +26,8 @@ jobs:
           cargo test --manifest-path tests/native/overlay-proof/Cargo.toml --locked
           cargo clippy --manifest-path tests/native/overlay-proof/Cargo.toml --locked --all-targets -- -D warnings
           cargo tree --manifest-path tests/native/overlay-proof/Cargo.toml --locked
+      - name: Apply existing dependency policy to the isolated candidate
+        run: |
+          cargo +1.100.0 install --locked cargo-deny --version 0.18.9
+          sha256sum tests/native/overlay-proof/Cargo.lock "$GITHUB_WORKSPACE/deny.toml"
+          cargo +1.100.0 deny --manifest-path tests/native/overlay-proof/Cargo.toml --locked check --config "$GITHUB_WORKSPACE/deny.toml"

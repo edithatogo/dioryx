@@ -13,3 +13,20 @@ The post-error state may contain either complete transaction; distinguish
 uncertain commit from rollback or hardware power-loss claims. Base identity,
 quota, partial-block behavior, real store write/torn/short I/O faults, process
 kill, cross-host and export tests remain outstanding. No phase admission.
+
+## Initial executed persistence evidence
+
+[RED 46262278228](https://github.com/edithatogo/dioryx/actions/runs/46262278228) at
+`4ccc86ca628dbbaf4dcb29629122edb40f7a970c` failed E0432 (missing adapter),
+resolved redb 4.6.0 and libc 0.2.191. Exact generated lock committed.
+[GREEN 46262558665](https://github.com/edithatogo/dioryx/actions/runs/46262558665) at
+`a86258a0af236fd71935d09dfb36a5563c84332a` passed two actual FileBackend tests and locked Clippy.
+The wrapper delegates upstream file locks and I/O, records writes/syncs, and
+persistently denies sync after arming. Acknowledged block and generation reopened
+together; dropped transaction not persisted; failed actual sync produced no
+success receipt and the reopened store held one complete old/new transaction.
+This is a Linux regular-file persistence seam, not hardware power-loss or native
+filesystem qualification. The exact upstream redb source uses platform locking
+and libc on applicable targets; first-party unsafe ban is not a dependency safety
+proof. Existing root cargo-deny policy must pass on the isolated lock before
+integrating the candidate. No production dependency, writer or overlay admission.

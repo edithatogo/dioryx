@@ -34,6 +34,8 @@ record. Create `crates/storage-overlay` only with actual behavior, not a facade.
 - [~] Evaluate redb first, including its actual StorageBackend or equivalent I/O injection seam. Source-screen one image engine; run a second executable comparison only if viable and relevant. Do not force a weaker dependency just to populate a comparison table.
 - [ ] Select or block on explicit correctness/safety/durability criteria, then compare amplification and resource cost. No new WAL/B-tree; checkpoint G and pinned candidate results.
 
+**Bounded experimental receipt (#25):** pinned redb 4.6.0 with actual FileBackend/StorageBackend seam; hosted RED 46262278228 and GREEN 46262558665 (two transaction/reopen/sync-denial tests and Clippy). See [controlled experiment](../../../tests/native/overlay-proof/README.md). Remaining: real write/torn/short/no-space faults and process termination, base identity/quota/partial blocks, cross-host qualification, dependency policy and independently reviewed prerequisites. No production store or writer selection yet.
+
 ### Serde persistence decision (existing p1; 18 November 2026)
 
 This is a clarification of **existing track 005/p1**, not a new track, phase or acceptance claim. No current Dioryx crate declares Serde; the six read-only seed crates appropriately depend only on narrow core utilities. Do not add Serde to `dioryx-storage`, `dioryx-vfs`, format decoders, block transforms or the raw filesystem byte path.
