@@ -31,8 +31,10 @@ Files: a working, testable overlay-store experiment and this track's selection
 record. Create `crates/storage-overlay` only with actual behavior, not a facade.
 
 - [ ] Define atomic payload/map update, bounded partial writes, wrong-base, quota and real reopen tests. Ordinary immutable files are valid storage test inputs, but not filesystem fixtures.
-- [ ] Evaluate redb first, including its actual StorageBackend or equivalent I/O injection seam. Source-screen one image engine; run a second executable comparison only if viable and relevant. Do not force a weaker dependency just to populate a comparison table.
+- [~] Evaluate redb first, including its actual StorageBackend or equivalent I/O injection seam. Source-screen one image engine; run a second executable comparison only if viable and relevant. Do not force a weaker dependency just to populate a comparison table.
 - [ ] Select or block on explicit correctness/safety/durability criteria, then compare amplification and resource cost. No new WAL/B-tree; checkpoint G and pinned candidate results.
+
+**Bounded experimental receipt (#25):** pinned redb 4.6.0 with actual FileBackend/StorageBackend seam; hosted RED 46262278228 and GREEN 46262558665 (two transaction/reopen/sync-denial tests and Clippy). See [controlled experiment](../../../tests/native/overlay-proof/README.md). Remaining: real write/torn/short/no-space faults and process termination, base identity/quota/partial blocks, cross-host qualification, dependency policy and independently reviewed prerequisites. No production store or writer selection yet.
 
 ### Serde persistence decision (existing p1; 18 November 2026)
 
