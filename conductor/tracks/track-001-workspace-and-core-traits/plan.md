@@ -64,7 +64,7 @@ Files: `crates/container-core/src/lib.rs`, `crates/volume-core/src/lib.rs`,
 `crates/container-core/tests/backing_authority.rs`, `crates/volume-core/tests/native_partitions.rs`.
 Consumes p2 bounded reads; produces only the formats used by the next backend.
 
-- [ ] Admit genuine raw/GPT images first. Add `probe_and_failed_open_preserve_source`, invalid primary/backup GPT, overlapping/out-of-range partition and bounded MBR regressions. Select a qualified partition reader; native images accompany the first completed adapter.
+- [~] Admit genuine raw/GPT images first. Add `probe_and_failed_open_preserve_source`, invalid primary/backup GPT, overlapping/out-of-range partition and bounded MBR regressions. Select a qualified partition reader; native images accompany the first completed adapter.
 - [ ] Add `backing_path_requires_authorized_handle`, aliased/missing member and cycle tests. Resolver authority is explicit handles/ranges; no implicit paths, network requests or host-device scans.
 - [ ] Add UDIF only for the APFS DMG consumer with `spool_limit_precedes_write`, decompressor truncation and parent-budget tests. Use private bounded staging, not an invented random-access decoder; no sparseimage claim from native fixture provenance. Add parser fuzz entry points now.
 

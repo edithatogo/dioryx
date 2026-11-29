@@ -10,12 +10,14 @@ autobins = false
 [workspace]
 
 [dependencies]
+gptman = { version = "=3.1.1", default-features = false, optional = true }
 apfs = { version = "=0.4.1", optional = true }
 fstool = { version = "=0.5.4", default-features = false, features = ["std", "exfat"], optional = true }
 dioryx-storage = { path = "../../../crates/storage-io" }
 dioryx-volumes = { path = "../../../crates/volume-core" }
 
 [features]
+gpt-reader = ["dep:gptman"]
 default = ["apfs-reader"]
 apfs-reader = ["dep:apfs"]
 exfat-reader = ["dep:fstool"]
