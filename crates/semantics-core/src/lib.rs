@@ -1,6 +1,7 @@
 #![forbid(unsafe_code)]
 //! Lossless names and explicit presentation policies; no format-specific collation.
 
+use std::collections::HashSet;
 use thiserror::Error;
 use unicode_normalization::UnicodeNormalization;
 
@@ -18,6 +19,10 @@ pub enum SemanticsError {
     UnrepresentableName,
     #[error("timestamp is outside the supported range")]
     TimestampRange,
+    #[error("sibling names collide after display projection")]
+    DisplayCollision,
+    #[error("metadata projection resource limit exceeded")]
+    Limit,
 }
 
 impl RawName {
@@ -112,6 +117,26 @@ impl SemanticsPolicy {
             Normalization::Nfd => value.nfd().collect(),
         })
     }
+
+    /// Project a bounded sibling set without replacing raw lookup keys.
+    /// This detects display-normalization collisions, not platform-specific
+    /// extraction collisions (case folding, reserved names or path aliases).
+    pub fn display_siblings(&self, names: &[RawName]) -> Result<Vec<String>, SemanticsError> {
+        if names.len() > 65_536 {
+            return Err(SemanticsError::Limit);
+        }
+        let mut seen = HashSet::new();
+        let mut result = Vec::with_capacity(names.len());
+        for name in names {
+            name.validate(4096)?;
+            let display = self.display_name(name)?;
+            if !seen.insert(display.clone()) {
+                return Err(SemanticsError::DisplayCollision);
+            }
+            result.push(display);
+        }
+        Ok(result)
+    }
 }
 
 /// Canonical signed Unix seconds plus a positive subsecond remainder.
@@ -144,5 +169,49 @@ impl Timestamp {
     }
     pub fn nanos(self) -> u32 {
         self.nanos
+    }
+}
+
+/// Distinguish on-disk evidence, policy-generated metadata, absent fields and
+/// fields a backend cannot faithfully read. Never infer absence from unsupported.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum Field<T> {
+    Stored(T),
+    Synthesized(T),
+    Absent,
+    Unsupported,
+}
+
+impl<T> Field<T> {
+    /// Only stored metadata can be exported as native evidence.
+    pub fn stored(&self) -> Option<&T> {
+        match self {
+            Self::Stored(value) => Some(value),
+            _ => None,
+        }
+    }
+}
+
+/// Time value and known native precision. Unknown-local timestamps retain raw
+/// format-specific bits (interpreted by the owning backend) without inventing UTC.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum TimestampValue {
+    Known {
+        instant: Timestamp,
+        precision_ns: u64,
+        offset_minutes: Option<i16>,
+    },
+    UnknownLocal {
+        raw: u64,
+        precision_ns: u64,
+    },
+}
+
+impl TimestampValue {
+    pub fn utc(self) -> Option<Timestamp> {
+        match self {
+            Self::Known { instant, .. } => Some(instant),
+            Self::UnknownLocal { .. } => None,
+        }
     }
 }
