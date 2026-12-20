@@ -1,0 +1,42 @@
+name: Controlled overlay persistence candidate
+on:
+  push:
+    branches: [main, experiment/track005-redb-proof-20261129]
+    paths:
+      - 'tests/native/overlay-proof/**'
+      - '.github/workflows/overlay-proof.yml'
+      - 'deny.toml'
+      - 'rust-toolchain.toml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'tests/native/overlay-proof/**'
+      - '.github/workflows/overlay-proof.yml'
+      - 'deny.toml'
+      - 'rust-toolchain.toml'
+permissions:
+  contents: read
+jobs:
+  proof:
+    if: github.repository == 'edithatogo/dioryx'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2.22.4
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Install pinned Rust
+        run: rustup toolchain install 1.100.0 --profile minimal
+      - name: Test actual store and fault seam with exact locked graph
+        run: |
+          cargo test --manifest-path tests/native/overlay-proof/Cargo.toml --locked
+          cargo clippy --manifest-path tests/native/overlay-proof/Cargo.toml --locked --all-targets -- -D warnings
+          cargo tree --manifest-path tests/native/overlay-proof/Cargo.toml --locked
+      - name: Apply existing dependency policy to the isolated candidate
+        run: |
+          cargo +1.100.0 install --locked cargo-deny --version 0.18.9
+          sha256sum tests/native/overlay-proof/Cargo.lock "$GITHUB_WORKSPACE/deny.toml"
+          cargo +1.100.0 deny --manifest-path tests/native/overlay-proof/Cargo.toml --locked check --config "$GITHUB_WORKSPACE/deny.toml"
