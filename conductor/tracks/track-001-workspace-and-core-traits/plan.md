@@ -168,6 +168,13 @@ claimed by these shared contract changes.
 
 ## Public repository checks, 26 December 2026
 
-- [~] Add a read-only, revision-pinned privacy check for pull requests, main,
+- [x] Add a read-only, revision-pinned privacy check for pull requests, main,
   merge groups, manual runs and a weekly full scan. Preserve the pre-commit
   scanner and all native lanes. Verify gate G and report coverage exclusions.
+
+At `c6f829450243f0213f0b6469605660d8f29af947`, `bash scripts/check.sh` and
+`python3 scripts/check_contracts.py` passed with rustc 1.100.0 on Linux
+x86_64. The pinned guard found no blocking matches in all fetched history and
+133 tracked text files. One submodule is outside text coverage. Keep the
+existing local hook and all host-specific checks. Hosted results belong to
+the receiving PR and main runs. No native profile or release is promoted.
