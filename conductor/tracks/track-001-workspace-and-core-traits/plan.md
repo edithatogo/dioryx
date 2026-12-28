@@ -178,3 +178,10 @@ x86_64. The pinned guard found no blocking matches in all fetched history and
 133 tracked text files. One submodule is outside text coverage. Keep the
 existing local hook and all host-specific checks. Hosted results belong to
 the receiving PR and main runs. No native profile or release is promoted.
+
+## Owner-requested maintenance, 28 December 2026
+
+- [~] Keep conflict observation read-only. Add the pinned public-owner caller
+  with previews by default and explicit opt-in for a new candidate branch.
+  Require an exact template comparison, workflow lint, Conductor graph and
+  evidence tests, and gate G. Do not change storage, fixtures or releases.
