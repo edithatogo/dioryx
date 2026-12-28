@@ -181,7 +181,20 @@ the receiving PR and main runs. No native profile or release is promoted.
 
 ## Owner-requested maintenance, 28 December 2026
 
-- [~] Keep conflict observation read-only. Add the pinned public-owner caller
+- [x] Keep conflict observation read-only. Add the pinned public-owner caller
   with previews by default and explicit opt-in for a new candidate branch.
   Require an exact template comparison, workflow lint, Conductor graph and
   evidence tests, and gate G. Do not change storage, fixtures or releases.
+
+On Linux x86_64 at `05298a412d62bc83ecdea1be315441a1ad0d9434`,
+the exact caller comparison failed before installation and passed after it.
+Actionlint 1.17.1 passed. Python 3.12.14 passed 50 Conductor tests in
+a separate checkout without the submodule. The full gate used the pinned
+submodule. With Rust and Cargo 1.100.0, `bash scripts/check.sh` and
+`python3 scripts/check_contracts.py` passed, including 31 Rust tests,
+60 script tests and 69 conformance tests. An earlier offline lock
+regeneration failed in a shared registry cache. A clean Cargo home
+populated from the locked graph passed, then passed offline with
+`Cargo.lock` unchanged. No disk image, device, driver, native profile
+or release was qualified. Check the receiving PR and hosted preview
+before relying on the caller.
