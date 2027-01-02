@@ -1,0 +1,12 @@
+cff-version: 1.2.0
+message: If you use this software, please cite it using the metadata from this 
+  file.
+title: dioryx
+type: software
+authors:
+- family-names: Mordaunt
+  given-names: Dylan
+  orcid: https://orcid.org/0000-0002-9775-0603
+repository-code: https://github.com/edithatogo/dioryx
+abstract: Composable Rust framework for cross-platform filesystem access with 
+  core contracts and read-only device views.
