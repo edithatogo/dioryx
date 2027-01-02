@@ -1,5 +1,7 @@
 # Dioryx
 
+[![fair-software.eu](https://img.shields.io/badge/fair--software.eu-%E2%97%8F%20%20%E2%97%8B%20%20%E2%97%8F%20%20%E2%97%8F%20%20%E2%97%8B-orange)](https://fair-software.eu)
+
 A composable Rust framework for cross-platform filesystem access. **Dioryx** is
 the project name; the six existing Cargo packages now use the
 [`dioryx-*` namespace](docs/identity.md). This repository starts with executable core contracts, a read-only

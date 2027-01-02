@@ -1,0 +1,1 @@
+skip_registry_checks_reason: "Not published to a howfairis-supported package registry (PyPI, CRAN, crates.io, npm, Conda, Maven, Conan, RSD, ASCL)."
